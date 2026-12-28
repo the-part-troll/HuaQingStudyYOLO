@@ -2,7 +2,11 @@
 __pycache__/
 *.py[codz]
 *$py.class
-/images/
+/static/
+/models/
+tests.py
+runs/
+/dataset/
 # C extensions
 *.so
 
