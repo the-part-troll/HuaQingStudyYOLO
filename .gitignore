@@ -6,6 +6,7 @@ __pycache__/
 /models/
 tests.py
 runs/
+/output/
 /dataset/
 # C extensions
 *.so
@@ -225,3 +226,4 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+/临时测试/

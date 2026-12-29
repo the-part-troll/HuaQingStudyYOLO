@@ -1,3 +1,4 @@
+#用户输入是否合法
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
 from .models import User

@@ -1,3 +1,4 @@
+#用户提交数据后的处理
 from django.conf import settings
 from django.contrib.auth import login
 from django.core.cache import cache
