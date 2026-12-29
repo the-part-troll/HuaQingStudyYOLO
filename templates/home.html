@@ -1,0 +1,84 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>YOLOSYS · 草地灭火</title>
+  <style>
+    :root { --ink: #482638; --gold: #ffce73; --edge: clamp(16px, 3vw, 38px); }
+    body {
+      margin: 0; overflow: hidden; background: #8ccb52; color: #fffae0;
+      font: 700 16px/1.4 "Microsoft YaHei", "PingFang SC", sans-serif;
+      user-select: none;
+    }
+    canvas { display: block; image-rendering: pixelated; }
+    #meadow { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    #meadow.ready { cursor: none; }
+    #meadow:focus-visible { outline: 3px dashed #fff7bd; outline-offset: -6px; }
+    header {
+      position: fixed; inset: max(var(--edge), env(safe-area-inset-top)) var(--edge) auto;
+      display: flex; align-items: center; gap: 22px; pointer-events: none;
+    }
+    #brand { width: 216px; height: auto; margin-right: auto; }
+    .frame {
+      display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+      height: 44px; border: 3px solid #85442e; background: #703b2c;
+      box-shadow: inset 0 3px #542933, 0 0 0 3px var(--gold),
+        0 3px 0 3px #d7813b, 0 0 0 6px var(--ink), 0 4px 0 6px var(--ink), 0 8px 0 6px #25412b45;
+    }
+    .score { gap: 9px; padding: 0 14px 0 10px; text-shadow: 0 2px #492131; letter-spacing: 1px; }
+    .score canvas { width: 26px; }
+    #count { min-width: 1ch; color: #ffe67b; font: 900 24px/1 monospace; }
+    #pause {
+      width: 44px; padding: 0; pointer-events: auto; cursor: pointer;
+      background: linear-gradient(#ffce73 12%, #efa349 12% 83%, #be6535 83%);
+    }
+    #pause:hover { filter: brightness(1.12); }
+    #pause:active { transform: translateY(3px); }
+    #pause:focus-visible { outline: 3px solid white; outline-offset: 8px; }
+    #pause::before { content: ""; width: 6px; height: 18px; background: var(--ink); box-shadow: 11px 0 var(--ink); transform: translateX(-5.5px); }
+    #pause[aria-pressed="true"]::before {
+      width: 0; height: 0; border: 11px solid transparent; border-left: 17px solid var(--ink);
+      border-right: 0; background: none; box-shadow: none; transform: translateX(2px);
+    }
+    #hint {
+      position: fixed; bottom: max(var(--edge), env(safe-area-inset-bottom)); left: 50%;
+      transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+      display: flex; align-items: center; gap: 10px; padding: 5px 18px 5px 12px;
+      color: #573728; background: #fff2c4; letter-spacing: 1px;
+      box-shadow: inset 0 3px #fffadf, inset 0 -3px #f2cc8c, 0 0 0 3px #c77c3a,
+        0 0 0 6px var(--ink), 0 4px 0 6px #633732, 0 8px 0 6px #25412b45;
+      transition: opacity .35s;
+    }
+    #hint canvas { width: 46px; }
+    #hint.done { opacity: 0; }
+    @media (max-width: 600px), (max-height: 500px) {
+      header { gap: 17px; }
+      #brand { width: min(42vw, 158px); }
+      .frame { height: 34px; }
+      .score { font-size: 13px; gap: 6px; padding: 0 7px; }
+      .score canvas { width: 19px; }
+      #count { font-size: 19px; }
+      #pause { width: 34px; }
+      #hint { font-size: 14px; padding: 4px 12px 4px 8px; gap: 6px; }
+      #hint canvas { width: 36px; }
+    }
+    @media (max-width: 365px) { .score span { display: none; } }
+  </style>
+</head>
+<body>
+  <canvas id="meadow" tabindex="0" aria-label="草地灭火。把鼠标移到火苗上自动喷水，也可轻触火苗或使用方向键移动水壶。"></canvas>
+  <header>
+    <canvas id="brand" role="img" aria-label="YOLOSYS"></canvas>
+    <div class="frame score">
+      <canvas id="drop" aria-hidden="true"></canvas>
+      <span>已扑灭</span>
+      <output id="count" aria-label="已扑灭的火苗数">0</output>
+    </div>
+    <button id="pause" class="frame" type="button" aria-label="暂停" aria-pressed="false" title="暂停"></button>
+  </header>
+  <div id="hint"><canvas id="can" aria-hidden="true"></canvas><span>把水壶移到火苗上即可灭火</span></div>
+  <script type="module" src="{% static 'meadow.js' %}"></script>
+</body>
+</html>
