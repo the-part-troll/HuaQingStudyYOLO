@@ -20,8 +20,8 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path('h', views.home, name='home'),
-    path('w',views.demo,name="demo"),
-    path('s',views.stream,name='stream'),
+
+    path('error',views.demo,name="错误返回网页"),
+    path('streamTest',views.stream,name='流式输出测试网页'),
     path('admin/', admin.site.urls),
 ]
