@@ -20,11 +20,12 @@ from django.templatetags.static import static
 from django.urls import path
 from django.views.generic import RedirectView
 
-from accounts.views import home
+from accounts.views import home, send_registration_code
 from . import views
 
 urlpatterns = [
     path('', home, name='home'),
+    path('register/code/', send_registration_code, name='send_registration_code'),
     path('logout/', LogoutView.as_view(), name='logout'),
     path('favicon.ico', RedirectView.as_view(url=static('flame.png'))),
     path('error', views.errorPage, name="错误返回网页"),

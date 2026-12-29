@@ -21,6 +21,16 @@
         <path fill="#ffda73" d="M3 8h10v2H3z"/>
         <path fill="#60382b" d="M7 9h2v4H7z"/>
       </g>
+      <g id="letter">
+        <path fill="#60382b" d="M0 2h16v12H0z"/>
+        <path fill="#ffda73" d="M1 3h14v10H1z"/>
+        <path fill="#efa04a" d="M1 12h2v-2h2V8h6v2h2v2h2v1H1z"/>
+        <path fill="#60382b" d="M1 4h2v1h2v1h2v1h2V6h2V5h2V4h2v2h-2v1h-2v1H9v1H7V8H5V7H3V6H1z"/>
+      </g>
+      <g id="key">
+        <path fill="#60382b" fill-rule="evenodd" d="M1 5h2V3h5v2h2v2h6v5h-2v-2h-1v2h-2v-2h-1v1H8v2H3v-2H1zM4 7v2h2V7z"/>
+        <path fill="#ffcb55" fill-rule="evenodd" d="M2 6h2V4h3v2h2v2h6v1H9v1H7v2H4v-2H2zM3 6v4h4V6z"/>
+      </g>
       <path id="eye" fill="currentColor" fill-rule="evenodd" d="M0 7h2V5h2V3h8v2h2v2h2v2h-2v2h-2v2H4v-2H2V9H0zM4 7v2h1v2h6V9h1V7h-1V5H5v2zm2-1h4v4H6z"/>
     </defs>
   </svg>
@@ -36,11 +46,21 @@
           <input type="hidden" name="action" value="{{ mode }}">
           {% for field in form %}
             <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-            <div class="input-box">
+            <div class="input-box{% if field.name == 'code' %} code-box{% endif %}">
               {% if field.name == 'username' %}
                 <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#portrait"/></svg>
                 <input type="text" id="{{ field.id_for_label }}" name="username" autocomplete="username"
                        value="{{ field.value|default_if_none:'' }}" placeholder="请输入用户名" maxlength="150" required>
+              {% elif field.name == 'email' %}
+                <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#letter"/></svg>
+                <input type="email" id="{{ field.id_for_label }}" name="email" autocomplete="email"
+                       value="{{ field.value|default_if_none:'' }}" placeholder="用于接收验证码" maxlength="254" required>
+              {% elif field.name == 'code' %}
+                <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#key"/></svg>
+                <input type="text" id="{{ field.id_for_label }}" name="code" inputmode="numeric" autocomplete="one-time-code"
+                       placeholder="6 位数字" pattern="[0-9]{6}" maxlength="6" aria-describedby="code-status" required>
+                <button type="button" id="send-code" data-url="{% url 'send_registration_code' %}"
+                        data-wait="{{ resend_wait }}">发送验证码</button>
               {% else %}
                 <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#lock"/></svg>
                 <input type="password" id="{{ field.id_for_label }}" name="{{ field.name }}" required
@@ -51,7 +71,8 @@
                 </button>
               {% endif %}
             </div>
-            {% if field.errors %}<p class="error" role="alert">{{ field.errors.0 }}</p>{% endif %}
+            {% if field.name == 'code' %}<p id="code-status" role="status" aria-live="polite"></p>{% endif %}
+            {% if field.errors %}<p class="error" data-field="{{ field.name }}" role="alert">{{ field.errors.0 }}</p>{% endif %}
           {% endfor %}
           {% if form.non_field_errors %}<p class="error" role="alert">{{ form.non_field_errors.0 }}</p>{% endif %}
           {% if mode == 'login' %}

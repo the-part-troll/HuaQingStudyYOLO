@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 
+from dotenv import dotenv_values
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -136,12 +138,22 @@ STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'assets']
 
 
-
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
+# 只取发信配置，避免把 .env 里的其他密钥写入 Django 设置。
+_env = dotenv_values(BASE_DIR / '.env', encoding='utf-8-sig', interpolate=False)
+_sender = os.environ.get('QQMAIL', _env.get('QQMAIL')) or ''
+_smtp_password = os.environ.get('QQMAIL_SMTP', _env.get('QQMAIL_SMTP')) or ''
+DEFAULT_FROM_EMAIL = _sender
+EMAIL_CONFIGURED = bool(_sender and _smtp_password)
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': {
+            'host': 'smtp.qq.com',
+            'port': 465,
+            'use_ssl': True,
+            'username': _sender,
+            'password': _smtp_password,
+            'timeout': 10,
+        },
     },
 }

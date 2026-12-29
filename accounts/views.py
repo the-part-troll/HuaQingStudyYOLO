@@ -1,14 +1,16 @@
-#用户提交数据后的处理
 from django.conf import settings
 from django.contrib.auth import login
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
-from .forms import LoginForm, RegisterForm
+from . import registration
+from .forms import LoginForm, RegisterForm, RegistrationEmailForm
 from .models import User
 
 MAX_FAILURES = 5
@@ -16,7 +18,56 @@ FAILURE_WINDOW = 5 * 60
 
 
 @never_cache
-@sensitive_post_parameters('password', 'password1', 'password2')
+@require_POST
+def send_registration_code(request):
+    if request.user.is_authenticated:
+        return JsonResponse({'message': '请先退出当前账号。'}, status=403)
+    form = RegistrationEmailForm(request.POST)
+    if not form.is_valid():
+        return JsonResponse({'message': form.errors['email'][0]}, status=400)
+    if not settings.EMAIL_CONFIGURED:
+        return JsonResponse({'message': '邮件服务尚未配置，请联系管理员。'}, status=503)
+
+    email = form.cleaned_data['email']
+    wait = registration.reserve_send(email, request.META.get('REMOTE_ADDR'))
+    if wait:
+        return JsonResponse({
+            'message': '发送过于频繁，请稍后再试。', 'retry_after': wait,
+        }, status=429, headers={'Retry-After': str(wait)})
+    if not registration.send_code(request.session, email):
+        return JsonResponse({'message': '邮件发送失败，请稍后重试。'}, status=503)
+    return JsonResponse({
+        'message': '验证码已发送，5 分钟内有效。', 'retry_after': registration.RESEND_DELAY,
+    })
+
+
+def create_account(request, form):
+    try:
+        with transaction.atomic():
+            error = registration.consume_code(
+                request.session.session_key, form.cleaned_data['email'], form.cleaned_data['code'],
+            )
+            if error:
+                form.add_error('code', error)
+                return None
+            form.instance.email_verified_at = timezone.now()
+            user = form.save()
+    except IntegrityError:
+        # 两个请求可能同时通过表单校验，唯一索引是最后一道检查。
+        if User.objects.filter(email=form.cleaned_data['email']).exists():
+            form.add_error('email', '这个邮箱已注册，请直接登录。')
+        elif User.objects.filter(username=form.cleaned_data['username']).exists():
+            form.add_error('username', '这个用户名已被使用，请换一个。')
+        else:
+            raise
+        return None
+    # 登录会保留匿名会话内容，同步移除本次请求中缓存的验证码信息。
+    request.session.pop(registration.SESSION_KEY, None)
+    return user
+
+
+@never_cache
+@sensitive_post_parameters('password', 'password1', 'password2', 'code')
 @require_http_methods(['GET', 'POST'])
 def home(request):
     if request.user.is_authenticated:
@@ -31,15 +82,8 @@ def home(request):
     signup = RegisterForm(data if register else None, auto_id='register_%s')
 
     if signup.is_valid():
-        try:
-            with transaction.atomic():
-                user = signup.save()
-        except IntegrityError:
-            # 两个请求可能在用户名校验通过后同时提交。
-            if not User.objects.filter(username=signup.cleaned_data['username']).exists():
-                raise
-            signup.add_error('username', '这个用户名已被使用，请换一个。')
-        else:
+        user = create_account(request, signup)
+        if user:
             login(request, user)
             return redirect(settings.LOGIN_REDIRECT_URL)
 
@@ -58,4 +102,5 @@ def home(request):
         'forms': {'login': signin, 'register': signup},
         'active': 'register' if register else 'login',
         'blocked': blocked,
+        'resend_wait': registration.resend_wait(signup['email'].value()) if signup.is_bound else 0,
     }, status=429 if blocked else 200)
