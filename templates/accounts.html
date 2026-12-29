@@ -1,0 +1,73 @@
+{% if user.is_authenticated %}
+  <nav class="frame account-menu" aria-label="我的账号">
+    <strong title="{{ user.username }}">{{ user.username }}</strong>
+    <a href="{% url '流式输出测试网页' %}">进入系统</a>
+    <form action="{% url 'logout' %}" method="post">
+      {% csrf_token %}
+      <button type="submit">退出登录</button>
+    </form>
+  </nav>
+{% else %}
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <g id="portrait">
+        <path fill="#60382b" d="M6 0h4v1h2v2h1v4h-2v2h2v1h2v2h1v4H0v-4h1v-2h2V9h2V7H3V3h1V1h2z"/>
+        <path fill="#f8ab50" d="M6 2h4v1h1v3h-1v1H6V6H5V3h1zM4 11h8v1h2v2H2v-2h2z"/>
+        <path fill="#ffe296" d="M6 3h2v2H6zM4 11h4v1H4z"/>
+      </g>
+      <g id="lock">
+        <path fill="#60382b" d="M6 0h4v1h2v2h1v3h2v10H1V6h2V3h1V1h2zM6 3v3h4V3z" fill-rule="evenodd"/>
+        <path fill="#efa04a" d="M3 8h10v6H3z"/>
+        <path fill="#ffda73" d="M3 8h10v2H3z"/>
+        <path fill="#60382b" d="M7 9h2v4H7z"/>
+      </g>
+      <path id="eye" fill="currentColor" fill-rule="evenodd" d="M0 7h2V5h2V3h8v2h2v2h2v2h-2v2h-2v2H4v-2H2V9H0zM4 7v2h1v2h6V9h1V7h-1V5H5v2zm2-1h4v4H6z"/>
+    </defs>
+  </svg>
+  <button id="open-panel" class="frame account-menu" type="button" aria-controls="account-panel" hidden>登录 / 注册</button>
+  <main id="account-panel" aria-labelledby="panel-title">
+    <canvas id="sprig" aria-hidden="true"></canvas>
+    <h1 id="panel-title" class="frame">{% if active == 'register' %}注册账号{% else %}用户登录{% endif %}</h1>
+    <button type="button" id="collapse" title="收起面板" aria-label="收起面板"></button>
+    <div class="paper">
+      {% for mode, form in forms.items %}
+        <form id="{{ mode }}" method="post" action="{% url 'home' %}" {% if mode != active %}hidden{% endif %}>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="{{ mode }}">
+          {% for field in form %}
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            <div class="input-box">
+              {% if field.name == 'username' %}
+                <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#portrait"/></svg>
+                <input type="text" id="{{ field.id_for_label }}" name="username" autocomplete="username"
+                       value="{{ field.value|default_if_none:'' }}" placeholder="请输入用户名" maxlength="150" required>
+              {% else %}
+                <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#lock"/></svg>
+                <input type="password" id="{{ field.id_for_label }}" name="{{ field.name }}" required
+                       autocomplete="{% if mode == 'login' %}current-password{% else %}new-password{% endif %}"
+                       placeholder="{% if field.name == 'password1' %}至少 8 位{% elif field.name == 'password2' %}请再次输入密码{% else %}请输入密码{% endif %}">
+                <button class="reveal" type="button" aria-label="显示密码" title="显示密码">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#eye"/></svg>
+                </button>
+              {% endif %}
+            </div>
+            {% if field.errors %}<p class="error" role="alert">{{ field.errors.0 }}</p>{% endif %}
+          {% endfor %}
+          {% if form.non_field_errors %}<p class="error" role="alert">{{ form.non_field_errors.0 }}</p>{% endif %}
+          {% if mode == 'login' %}
+            {% if blocked %}<p class="error" role="alert">尝试次数过多，请 5 分钟后再登录。</p>{% endif %}
+            <label class="remember"><input type="checkbox" name="remember" {% if request.POST.remember %}checked{% endif %}>记住我 14 天</label>
+          {% endif %}
+          <button class="submit" type="submit">{% if mode == 'login' %}登录{% else %}注册并登录{% endif %}</button>
+          <div class="switch">
+            {% if mode == 'login' %}
+              还没有账号？<a href="?action=register" data-show="register">立即注册</a>
+            {% else %}
+              已有账号？<a href="{% url 'home' %}" data-show="login">返回登录</a>
+            {% endif %}
+          </div>
+        </form>
+      {% endfor %}
+    </div>
+  </main>
+{% endif %}

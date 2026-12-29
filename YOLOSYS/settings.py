@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -23,8 +24,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 try:
     from .local_settings import SECRET_KEY
 except ModuleNotFoundError:
-    import os
-
     from django.core.management.utils import get_random_secret_key
 
     # For development only, use a temporary key when none is configured.
@@ -45,6 +44,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'accounts',
 ]
 
 MIDDLEWARE = [
@@ -80,13 +80,23 @@ WSGI_APPLICATION = 'YOLOSYS.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+# 连接信息保存在项目外。执行迁移时可用 YOLOSYS_DB_CONFIG 指定 migrate.ini。
+DB_DIR = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'YOLOSYS'
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': 'yolosys',
+        'OPTIONS': {
+            'read_default_file': os.environ.get('YOLOSYS_DB_CONFIG', str(DB_DIR / 'app.ini')),
+        },
     }
 }
 
+AUTH_USER_MODEL = 'accounts.User'
+LOGIN_URL = 'home'
+LOGIN_REDIRECT_URL = '/streamTest'
+LOGOUT_REDIRECT_URL = 'home'
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
@@ -110,7 +120,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'zh-hans'
 
 TIME_ZONE = 'UTC'
 

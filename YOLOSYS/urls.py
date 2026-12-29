@@ -15,12 +15,18 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
+from django.contrib.auth.views import LogoutView
+from django.templatetags.static import static
 from django.urls import path
+from django.views.generic import RedirectView
 
+from accounts.views import home
 from . import views
 
 urlpatterns = [
-    path('', views.home, name='home'),
+    path('', home, name='home'),
+    path('logout/', LogoutView.as_view(), name='logout'),
+    path('favicon.ico', RedirectView.as_view(url=static('flame.png'))),
     path('error', views.errorPage, name="错误返回网页"),
     path('streamTest', views.stream, name='流式输出测试网页'),
     path('admin/', admin.site.urls),

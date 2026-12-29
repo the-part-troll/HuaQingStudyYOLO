@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>YOLOSYS · 草地灭火</title>
+  <link rel="icon" href="{% static 'flame.png' %}">
   <style>
     :root { --ink: #482638; --gold: #ffce73; --edge: clamp(16px, 3vw, 38px); }
     body {
@@ -66,6 +67,7 @@
     }
     @media (max-width: 365px) { .score span { display: none; } }
   </style>
+  <link rel="stylesheet" href="{% static 'accounts.css' %}">
 </head>
 <body>
   <canvas id="meadow" tabindex="0" aria-label="草地灭火。把鼠标移到火苗上自动喷水，也可轻触火苗或使用方向键移动水壶。"></canvas>
@@ -79,6 +81,8 @@
     <button id="pause" class="frame" type="button" aria-label="暂停" aria-pressed="false" title="暂停"></button>
   </header>
   <div id="hint"><canvas id="can" aria-hidden="true"></canvas><span>把水壶移到火苗上即可灭火</span></div>
+  {% include 'accounts.html' %}
+  <script defer src="{% static 'accounts.js' %}"></script>
   <script type="module" src="{% static 'meadow.js' %}"></script>
 </body>
 </html>

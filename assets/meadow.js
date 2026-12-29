@@ -5,6 +5,7 @@ const counter = document.querySelector('#count');
 const hint = document.querySelector('#hint');
 const message = hint.querySelector('span');
 const pause = document.querySelector('#pause');
+const obstacles = document.querySelectorAll('header > *, #hint, #account-panel, #panel-title, .account-menu');
 const touch = matchMedia('(pointer: coarse)').matches;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const instruction = touch ? '轻点着火的草地即可浇水' : message.textContent;
@@ -35,12 +36,13 @@ function newFire(preferred) {
 
 function resize() {
     const oldW = width, oldH = height;
+    const hadSpots = spots.length > 0;
     const scale = Math.max(2, Math.round(Math.min(field.clientWidth / 455, field.clientHeight / 262)));
     width = Math.ceil(field.clientWidth / scale);
     height = Math.ceil(field.clientHeight / scale);
     ctx = surface(width, height, field);
     ground = landscape(width, height);
-    const reserved = [...document.querySelectorAll('header > *, #hint')].map(el => el.getBoundingClientRect());
+    const reserved = [...obstacles].filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect());
     spots = [];
     for (let y = TILE * 1.5; y + TILE <= height; y += TILE) {
         for (let x = TILE * 1.5; x + TILE <= width; x += TILE) {
@@ -55,7 +57,7 @@ function resize() {
     limit = clamp(Math.round(spots.length / 21), 4, 7);
     const oldFires = fires;
     fires = [];
-    if (oldW) {
+    if (oldW && hadSpots) {
         // 旋转屏幕时保留灭火进度，将火苗移到就近的可用格子。
         oldFires.slice(0, limit).forEach(f => ignite({x: f.x * width / oldW, y: f.y * height / oldH}, f));
         pointer.x *= width / oldW;
@@ -67,8 +69,10 @@ function resize() {
         for (const [x, y] of zones.slice(0, limit - 1)) {
             newFire({x: (x + Math.random() * .12 - .06) * width, y: (y + Math.random() * .1 - .05) * height});
         }
-        pointer.x = Math.round(width * .5);
-        pointer.y = Math.round(height * .4);
+        const panel = document.querySelector('#account-panel');
+        pointer.x = panel ? Math.round((panel.getBoundingClientRect().right + 30) / scale) : Math.round(width * .5);
+        pointer.y = Math.round(height * (panel ? .53 : .4));
+        if (pointer.x + 30 > width) pointer.visible = false;
     }
     paint();
 }
@@ -273,7 +277,10 @@ pause.addEventListener('click', () => {
     else frame = requestAnimationFrame(animate);
 });
 
-window.addEventListener('resize', resize);
+// 注册、表单报错或收起面板时，重新计算允许点火的区域。
+const observer = new ResizeObserver(resize);
+observer.observe(field);
+obstacles.forEach(el => observer.observe(el));
 resize();
 field.classList.add('ready');
 frame = requestAnimationFrame(animate);

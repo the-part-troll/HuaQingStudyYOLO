@@ -1,13 +1,12 @@
 from time import sleep
 
+from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, StreamingHttpResponse
-from django.shortcuts import render
+from django.views.decorators.cache import never_cache
 
 
-def home(request):
-    return render(request, 'home.html')
-
-
+@never_cache
+@login_required
 def stream(request):
     def gen():
         for i in range(10):

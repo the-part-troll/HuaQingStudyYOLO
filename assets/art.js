@@ -83,12 +83,32 @@ function flameFrame(phase) {
 export const flames = Array.from({length: 10}, (_, i) => flameFrame(i * Math.PI / 5));
 
 export function drawHud() {
-    const icon = document.createElement('link');
-    icon.rel = 'icon';
-    icon.href = flames[1].toDataURL();
-    document.head.append(icon);
     surface(can.width, can.height, document.querySelector('#can')).drawImage(can, 0, 0);
     surface(drop.width, drop.height, document.querySelector('#drop')).drawImage(drop, 0, 0);
+    const sprig = document.querySelector('#sprig');
+    if (sprig) {
+        const petals = sprite([
+            '........kkk..........kkk',
+            '.......kllgk........klgk',
+            '.......klggk..kkk..klggk',
+            '..kkkk.kggdk.kllgkkggdk.',
+            '..kllgkkgddk.klggkgddk..',
+            '...klggdkkkkkgdgddkkk...',
+            '....kkdkwWWWwkdkkk.kkk..',
+            '.kkkkkkkwWWWwkk..kkllgk.',
+            'klggkkwwwoooWWWkkllggk..',
+            'klggdkwWwhyyWWWkggddk...',
+            '.kggdkwWwhyowwwkddkk....',
+            '..kkddkkwWWWwkkggggk....',
+            '....kkgkwWWWwkddkkk.....',
+            '....klggkkkkkgdk........',
+            '...klggdk..kggdk........',
+            '...kggdk....kddk........',
+            '...kkk.......kk.........',
+        ], {k:'#3b3330', d:'#287040', g:'#78bb39', l:'#ceeb50', W:'#fffef1',
+            w:'#ffe4a5', h:'#f29b1f', o:'#bf671e', y:'#ffde44'});
+        surface(petals.width, petals.height, sprig).drawImage(petals, 0, 0);
+    }
     const title = surface(111, 25, document.querySelector('#brand'));
     const glyphs = {
         Y: ['10001','10001','01010','00100','00100','00100','00100'],
