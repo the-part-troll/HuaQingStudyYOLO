@@ -7,14 +7,15 @@
     <label class="drop" id="drop">
       <span class="prompt">
         <img class="postcard" src="{% static 'postcard.svg' %}" alt="">
-        <strong>点击选择图片</strong>
-        <span>或将图片拖到这里</span>
+        <strong>选择图片或短视频</strong>
+        <span>点击选择，或将文件拖到这里</span>
       </span>
       <img id="preview" alt="待检测图片预览" hidden>
-      <span class="replace" hidden>更换图片</span>
-      <input type="file" name="image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required aria-label="选择待检测图片">
+      <video id="video-preview" muted playsinline preload="metadata" hidden></video>
+      <span class="replace" hidden>更换文件</span>
+      <input type="file" name="media" accept=".jpg,.jpeg,.png,.mp4,image/jpeg,image/png,video/mp4" required aria-label="选择待检测图片或视频" {% if unavailable %}disabled{% endif %}>
     </label>
-    <div id="file-info">JPG / PNG · 最大 10 MB · 不超过 1600 万像素</div>
+    <div id="file-info">JPG / PNG · 10 MB 以内 · 最多 1600 万像素<br>MP4 · 50 MB 以内 · 最长 60 秒 · 最高 1080p</div>
   </div>
   <section class="side">
     <h1><img class="icon" src="{% static 'flame.png' %}" alt="">烟火检测</h1>
@@ -25,9 +26,10 @@
       </dd></div>
       <div><dt>检测模型</dt><dd><code>{{ model_name }}</code></dd></div>
       <div><dt>置信度阈值</dt><dd>{{ threshold }}%</dd></div>
+      <div><dt>视频抽帧</dt><dd>每秒 3 帧</dd></div>
     </dl>
     <p id="feedback" class="{% if error %}error{% endif %}" role="status">{{ error|default:'' }}</p>
-    <button id="start" class="primary" type="submit">
+    <button id="start" class="primary" type="submit" {% if unavailable %}disabled{% endif %}>
       <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#scan"/></svg><span>开始检测</span>
     </button>
   </section>

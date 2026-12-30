@@ -80,8 +80,8 @@ def summarize(boxes):
     return '，'.join(f'{name} {ids.count(i)} 处' for i, name in enumerate(CLASSES) if i in ids)
 
 
-def annotated_jpeg(image, boxes):
-    """框编号对应页面的检测明细。只输出重新编码的 JPEG，不保留原图元数据。"""
+def draw_boxes(image, boxes):
+    """在图片或视频帧上画框，编号对应页面的检测明细。"""
     draw = ImageDraw.Draw(image)
     size = max(14, min(48, round(max(image.size) / 48)))
     width = max(2, size // 7)
@@ -103,6 +103,11 @@ def annotated_jpeg(image, boxes):
         y = y1 - h if y1 >= h else max(0, min(y1, image.height - h))
         draw.rectangle((x, y, x + w, y + h), fill=color)
         draw.text((x + 2 * width - left, y + width - top), text, font=font, fill='white')
+    return image
+
+
+def annotated_jpeg(image, boxes):
+    draw_boxes(image, boxes)
     output = BytesIO()
     image.save(output, 'JPEG', quality=93, exif=b'', icc_profile=None)
     return output.getvalue()

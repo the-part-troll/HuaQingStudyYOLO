@@ -9,6 +9,7 @@ from django.urls import reverse
 from PIL import Image
 
 from accounts.models import User
+from . import jobs
 from .models import DetectionRecord
 
 
@@ -53,6 +54,8 @@ class DetectionTests(TestCase):
             'image': upload('../独有图片.JPG', 'JPEG'), 'owner': self.other.pk,
             'threshold': 0, 'weight_name': 'last.pt',
         })
+        predict.assert_not_called()
+        self.assertTrue(jobs.run_next())
         row = DetectionRecord.objects.get()
         detail = reverse('detection_detail', args=[row.pk])
         image = reverse('detection_image', args=[row.pk])
@@ -66,7 +69,8 @@ class DetectionTests(TestCase):
         self.assertGreaterEqual(row.finished_at, row.started_at)
         self.assertEqual(row.boxes[1]['xyxy'], [80, 70, 210, 150])
         self.assertNotIn('独有图片', row.result_name)
-        self.assertEqual(list(self.root.iterdir()), [self.root / row.result_name])
+        self.assertEqual(list(self.root.glob('*.jpg')), [self.root / row.result_name])
+        self.assertFalse(jobs.source_path(row).exists())
         with Image.open(self.root / row.result_name) as output:
             self.assertEqual(output.format, 'JPEG')
             self.assertEqual(output.size, (240, 160))
@@ -104,11 +108,12 @@ class DetectionTests(TestCase):
             self.assertContains(self.client.post(self.dashboard, {'image': upload()}), '万像素', status_code=400)
         predict.assert_not_called()
         self.assertFalse(DetectionRecord.objects.exists())
-        self.assertFalse(list(self.root.iterdir()))
+        self.assertFalse(list(self.root.glob('**/*.input')))
 
     @patch('detection.images.predict', return_value=('b' * 64, []))
     def test_no_detections_and_unavailable_file(self, predict):
         response = self.client.post(self.dashboard, {'image': upload()})
+        jobs.run_next()
         row = DetectionRecord.objects.get()
         self.assertEqual(row.status, 'done')
         self.assertContains(self.client.get(response.url), '本次未检测到烟雾或火焰')
@@ -118,8 +123,9 @@ class DetectionTests(TestCase):
 
     @patch('detection.images.predict', side_effect=RuntimeError('model unavailable'))
     def test_inference_failure(self, predict):
-        with self.assertLogs('detection.views', level='ERROR'):
-            response = self.client.post(self.dashboard, {'image': upload()})
+        response = self.client.post(self.dashboard, {'image': upload()})
+        with self.assertLogs('detection.jobs', level='ERROR'):
+            jobs.run_next()
         row = DetectionRecord.objects.get()
         self.assertEqual(row.status, 'failed')
         self.assertFalse(row.result_name)

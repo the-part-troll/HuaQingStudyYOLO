@@ -30,7 +30,10 @@ urlpatterns = [
     path('dashboard/', detection.dashboard, name='dashboard'),
     path('dashboard/records/', detection.records, name='detection_records'),
     path('dashboard/records/<uuid:pk>/', detection.detail, name='detection_detail'),
-    path('dashboard/records/<uuid:pk>/image/', detection.result_image, name='detection_image'),
+    path('dashboard/records/<uuid:pk>/status/', detection.status, name='detection_status'),
+    path('dashboard/records/<uuid:pk>/retry/', detection.retry, name='detection_retry'),
+    path('dashboard/records/<uuid:pk>/image/', detection.result_file, name='detection_image'),
+    path('dashboard/records/<uuid:pk>/video/', detection.result_file, {'kind': 'video'}, name='detection_video'),
     path('register/code/', send_registration_code, name='send_registration_code'),
     path('password-reset/', ResetRequestView.as_view(), name='password_reset'),
     path('password-reset/sent/', PasswordResetDoneView.as_view(

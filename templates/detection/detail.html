@@ -1,15 +1,36 @@
 {% extends 'detection/base.html' %}
-{% load static tz %}
+{% load tz %}
 {% block title %}检测结果{% endblock %}
-{% block head %}{% if record.status == 'running' %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block head %}{% if record.pending %}<noscript><meta http-equiv="refresh" content="5"></noscript>{% endif %}{% endblock %}
 {% block content %}
 <div class="heading">
-  <h1>检测结果</h1>
-  <a class="link" href="{% url 'dashboard' %}">检测下一张 →</a>
+  <h1>{% if record.pending %}检测进度{% else %}检测结果{% endif %}</h1>
+  <a class="link" href="{% url 'dashboard' %}">继续检测 →</a>
 </div>
+{% if record.pending or record.status == 'paused' %}
+  <section class="queue" {% if record.pending %}data-job="{% url 'detection_status' record.pk %}"{% endif %}>
+    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#scan"/></svg>
+    <h2 data-state aria-live="polite">{{ record.get_status_display }}{% if record.status == 'running' %} {{ record.progress }}%{% endif %}</h2>
+    <div class="filename">{{ record.filename }}</div>
+    {% if record.pending %}
+      <progress max="100" value="{{ record.progress }}" aria-label="检测进度"></progress>
+      <p>任务在后台处理，可以离开本页，稍后从<a class="link" href="{% url 'detection_records' %}">我的记录</a>查看结果。</p>
+    {% else %}
+      <p>{{ record.summary }}</p>
+      {% for message in messages %}<p class="error" role="alert">{{ message }}</p>{% endfor %}
+      <form method="post" action="{% url 'detection_retry' record.pk %}">{% csrf_token %}<button class="primary">重新排队</button></form>
+    {% endif %}
+  </section>
+{% else %}
 <div class="columns detail">
   <div>
-    {% if available %}
+    {% if available and video %}
+      <video id="playback" controls muted preload="metadata" playsinline src="{% url 'detection_video' record.pk %}" aria-label="视频检测结果"></video>
+      <div class="photo-actions">
+        <span>静音标框预览</span>
+        <a class="link" href="{% url 'detection_video' record.pk %}?download=1" download>下载标框视频</a>
+      </div>
+    {% elif available %}
       <a class="photo" href="{% url 'detection_image' record.pk %}" target="_blank" rel="noopener" title="点击查看大图">
         <img src="{% url 'detection_image' record.pk %}" alt="{{ record.summary }}，点击查看大图">
       </a>
@@ -19,8 +40,9 @@
       </div>
     {% else %}
       <div class="photo" role="status">
-        {% if record.status == 'running' %}图片处理中，请稍候…
-        {% elif record.status == 'failed' %}未生成检测结果
+        {% if record.status == 'failed' %}未生成检测结果
+        {% elif record.result_expired %}标注文件已过期，仍可查看检测明细
+        {% elif video %}标框视频已不可用
         {% else %}标框图已不可用{% endif %}
       </div>
     {% endif %}
@@ -29,7 +51,17 @@
     <h2 class="filename" title="{{ record.filename }}">{{ record.filename }}</h2>
     <div class="sub">{{ record.started_at|timezone:'Asia/Shanghai'|date:'Y-m-d H:i:s' }} · {{ record.get_kind_display }}</div>
     <p class="summary {% if record.status == 'failed' %}error{% endif %}">{{ record.summary|default:record.get_status_display }}</p>
-    {% if rows %}
+    {% if hits %}
+    <div class="score-heading"><span>{% if available %}点击时间定位{% else %}命中时间{% endif %}</span><span>类别与置信度</span></div>
+    <ol class="objects hits" aria-label="命中时间点">
+      {% for hit in hits %}
+        <li><button type="button" data-time="{{ hit.time|stringformat:'s' }}" {% if not available %}disabled{% endif %}>
+          <time>{{ hit.label }}</time>
+          <span>{% for row in hit.rows %}<strong class="class-{{ row.id }}">{{ forloop.counter }}. {{ row.label }} {{ row.score }}</strong>{% endfor %}</span>
+        </button></li>
+      {% endfor %}
+    </ol>
+    {% elif rows %}
     <div class="score-heading"><span>检测框与类别</span><span>置信度</span></div>
     <ol class="objects" aria-label="逐框检测结果">
       {% for row in rows %}
@@ -48,6 +80,7 @@
   </section>
 </div>
 {% if record.status == 'done' %}
-  <p class="note">置信度对应单个检测框。未检测到目标也不能排除现场风险。</p>
+  <p class="note">{% if video %}每秒抽检 3 帧，可能漏掉短暂目标。命中时间点不代表火情次数。<br>{% endif %}置信度对应单个检测框。未检测到目标也不能排除现场风险。</p>
+{% endif %}
 {% endif %}
 {% endblock %}

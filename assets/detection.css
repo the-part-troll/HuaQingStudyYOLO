@@ -95,7 +95,7 @@ main { width: min(956px, calc(100% - 90px)); margin: auto; padding: 24px 0 clamp
 .postcard { display: block; width: 202px; max-width: 100%; margin: 0 auto 10px; }
 .prompt strong { font-size: 21px; letter-spacing: 1px; color: #5b3226; }
 .prompt span { font-size: 15px; }
-#preview { position: absolute; width: calc(100% - 34px); height: calc(100% - 34px); object-fit: contain; }
+#preview, #video-preview { position: absolute; width: calc(100% - 34px); height: calc(100% - 34px); object-fit: contain; }
 .replace { position: absolute; right: 22px; bottom: 22px; color: white; font-size: 14px; padding: 5px 12px; background: #462c24db; }
 #file-info { margin-top: 13px; text-align: center; font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #detect[aria-busy] .drop { pointer-events: none; }
@@ -173,6 +173,27 @@ small { font-size: 13px; }
 .empty { display: grid; justify-items: center; gap: 16px; margin: 68px auto; }
 .empty .icon { width: 54px; height: 54px; }
 .pagination { justify-content: center; gap: 26px; margin-top: 20px; }
+.queue { display: grid; justify-items: center; gap: 15px; padding: 30px 0; text-align: center; }
+.queue .icon { width: 44px; height: 44px; color: var(--green); }
+.queue progress { width: min(380px, 100%); height: 22px; accent-color: #287448; }
+.queue .primary { padding-inline: 25px; }
+.queue p { margin: 0; }
+.queue .filename { max-width: 100%; font-size: 16px; }
+.badge.paused { color: #813c14; background: #ffd181; }
+#playback {
+    display: block; width: 100%; height: clamp(275px, 44vh, 490px); object-fit: contain;
+    background: #342831; border: 3px solid #692f28;
+}
+.hits { max-height: 214px; margin-bottom: 8px; }
+.hits li { margin: 0; border-top: 1px solid #eac385; }
+.hits button { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; width: 100%; padding: 9px 5px; font-size: 14px; }
+.hits button:focus-visible { outline-offset: -3px; }
+.hits button:enabled:hover, .hits button.current { background: #ffde93; }
+.hits time { color: var(--green); font: 700 15px/1.5 Consolas, monospace; }
+.hits button:enabled time { text-decoration: underline; text-underline-offset: 3px; }
+.hits button:disabled { cursor: default; }
+.hits strong { display: block; text-align: right; color: #006a78; }
+.hits strong.class-1 { color: #ac321c; }
 @media (min-width: 791px) {
     main:has(.detail) { padding-block: 4px 32px; }
     .paper:has(.detail) { padding-block: 24px; }
@@ -181,7 +202,7 @@ small { font-size: 13px; }
     main { width: calc(100% - 44px); max-width: 600px; padding: 20px 0 45px; }
     .columns { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .drop { height: clamp(225px, 31vh, 325px); }
-    .photo { height: clamp(245px, 42vh, 380px); }
+    .photo, #playback { height: clamp(225px, 36vh, 380px); }
     .postcard { width: 166px; margin-bottom: 3px; }
     .tabs { padding-left: 10px; gap: 17px; }
     .tabs a { padding: 7px 13px; font-size: 15px; gap: 6px; }

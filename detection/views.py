@@ -1,55 +1,19 @@
-import logging
-from pathlib import PureWindowsPath
+import re
+from pathlib import Path
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage
 from django.core.paginator import Paginator
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods, require_safe
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from . import images
+from . import images, jobs
 from .models import DetectionRecord
-
-logger = logging.getLogger(__name__)
-
-
-def private_files():
-    return FileSystemStorage(location=settings.DETECTION_ROOT)
-
-
-def run_detection(user, filename, image):
-    weights = settings.FIRE_WEIGHTS
-    record = DetectionRecord.objects.create(
-        owner=user, filename=PureWindowsPath(filename).name[:255],
-        weight_name=weights.name, threshold=settings.FIRE_CONFIDENCE,
-    )
-    storage = private_files()
-    try:
-        record.weight_sha256, record.boxes = images.predict(image, weights, record.threshold)
-        record.summary = images.summarize(record.boxes)
-        jpeg = images.annotated_jpeg(image, record.boxes)
-        record.result_name = storage.save(f'{record.pk.hex}.jpg', ContentFile(jpeg))
-        record.status = DetectionRecord.Status.DONE
-    except Exception:
-        logger.exception('图片处理失败，记录编号 %s', record.pk)
-        record.status = DetectionRecord.Status.FAILED
-        record.summary = '图片处理失败，请稍后重试。'
-        record.boxes = []
-
-    record.finished_at = timezone.now()
-    try:
-        record.save(update_fields=['weight_sha256', 'boxes', 'summary', 'result_name', 'status', 'finished_at'])
-    except Exception:
-        if record.result_name:
-            storage.delete(record.result_name)
-        raise
-    return record
 
 
 @never_cache
@@ -60,17 +24,22 @@ def dashboard(request):
         'model_name': settings.FIRE_WEIGHTS.name,
         'threshold': round(settings.FIRE_CONFIDENCE * 100),
     }
+    if jobs.database_error().exists():
+        context['error'] = '检测队列暂时无法读写数据库，请检查检测表权限，恢复后刷新本页。'
+        context['unavailable'] = True
+        return render(request, 'detection/dashboard.html', context, status=503)
     if request.method == 'POST':
-        uploads = request.FILES.getlist('image')
+        uploads = [file for key in ('media', 'image', 'video') for file in request.FILES.getlist(key)]
         if len(uploads) != 1 or len(request.FILES) != 1:
-            context['error'] = '每次请选择一张图片。'
+            context['error'] = '每次请选择一张图片或一段 MP4 视频。'
         else:
             try:
-                image = images.decode_image(uploads[0])
+                record = jobs.submit(request.user, uploads[0])
             except ValidationError as error:
                 context['error'] = error.messages[0]
+            except OSError:
+                context['error'] = '无法保存上传文件，请检查磁盘空间。'
             else:
-                record = run_detection(request.user, uploads[0].name, image)
                 return redirect('detection_detail', pk=record.pk)
     return render(request, 'detection/dashboard.html', context, status=400 if 'error' in context else 200)
 
@@ -97,34 +66,108 @@ def records(request):
     })
 
 
+def _rows(boxes):
+    return [
+        {'label': images.CLASSES[box['class_id']], 'id': box['class_id'],
+         'score': f"{box['confidence']:.1%}", 'xyxy': [round(n) for n in box['xyxy']]}
+        for box in boxes
+    ]
+
+
 @never_cache
 @login_required
 @require_safe
 def detail(request, pk):
     record = get_object_or_404(request.user.detections, pk=pk)
-    rows = [
-        {'label': images.CLASSES[box['class_id']], 'id': box['class_id'],
-         'score': f"{box['confidence']:.1%}", 'xyxy': [round(n) for n in box['xyxy']]}
-        for box in record.boxes
-    ]
+    video = record.kind == DetectionRecord.Kind.VIDEO
+    hits = []
+    if video:
+        for hit in record.boxes:
+            seconds = hit['time']
+            hits.append({
+                'time': seconds, 'label': f'{int(seconds // 60):02d}:{seconds % 60:05.2f}',
+                'rows': _rows(hit['boxes']),
+            })
+    available = bool(
+        record.result_name and not record.result_expired
+        and FileSystemStorage(location=settings.DETECTION_ROOT).exists(record.result_name)
+    )
     return render(request, 'detection/detail.html', {
-        'record': record, 'rows': rows, 'threshold': round(record.threshold * 100),
-        'available': bool(record.result_name and private_files().exists(record.result_name)),
+        'record': record, 'video': video, 'hits': hits, 'available': available,
+        'rows': [] if video else _rows(record.boxes), 'threshold': round(record.threshold * 100),
     })
 
 
 @never_cache
 @login_required
 @require_safe
-def result_image(request, pk):
-    record = get_object_or_404(request.user.detections, pk=pk, status=DetectionRecord.Status.DONE)
-    if not record.result_name:
-        raise Http404
+def status(request, pk):
+    record = get_object_or_404(request.user.detections.only('status', 'progress'), pk=pk)
+    return JsonResponse({'status': record.status, 'label': record.get_status_display(),
+                         'progress': record.progress, 'pending': record.pending})
+
+
+@never_cache
+@login_required
+@require_POST
+def retry(request, pk):
     try:
-        image = private_files().open(record.result_name, 'rb')
+        jobs.retry(request.user, pk)
+    except DetectionRecord.DoesNotExist:
+        raise Http404 from None
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+    return redirect('detection_detail', pk=pk)
+
+
+def _read_range(path, start, size):
+    with path.open('rb') as file:
+        file.seek(start)
+        while size:
+            chunk = file.read(min(size, 64 * 1024))
+            if not chunk:
+                break
+            size -= len(chunk)
+            yield chunk
+
+
+def _partial_video(path, header):
+    """支持浏览器拖动进度条时的单段 HTTP Range 请求。"""
+    total = path.stat().st_size
+    match = re.fullmatch(r'bytes=(\d{0,18})-(\d{0,18})', header.strip())
+    if match and any(match.groups()):
+        first, last = match.groups()
+        start = int(first) if first else max(0, total - int(last))
+        end = min(total - 1, int(last)) if first and last else total - 1
+        if start <= end:
+            size = end - start + 1
+            response = StreamingHttpResponse(_read_range(path, start, size), status=206, content_type='video/mp4')
+            response['Content-Length'] = size
+            response['Content-Range'] = f'bytes {start}-{end}/{total}'
+            return response
+    return HttpResponse(status=416, headers={'Content-Range': f'bytes */{total}'})
+
+
+@never_cache
+@login_required
+@require_safe
+def result_file(request, pk, kind='image'):
+    record = get_object_or_404(
+        request.user.detections.defer('boxes'), pk=pk, kind=kind, status=DetectionRecord.Status.DONE,
+    )
+    if not record.result_name or record.result_expired:
+        raise Http404
+    path = Path(FileSystemStorage(location=settings.DETECTION_ROOT).path(record.result_name))
+    video = kind == DetectionRecord.Kind.VIDEO
+    try:
+        if video and 'Range' in request.headers:
+            response = _partial_video(path, request.headers['Range'])
+        else:
+            response = FileResponse(path.open('rb'), content_type='video/mp4' if video else 'image/jpeg')
     except FileNotFoundError:
         raise Http404 from None
-    return FileResponse(
-        image, content_type='image/jpeg', as_attachment=request.GET.get('download') == '1',
-        filename=f'yolosys-{record.pk.hex[:12]}.jpg',
-    )
+    if video:
+        response['Accept-Ranges'] = 'bytes'
+    disposition = 'attachment' if request.GET.get('download') == '1' else 'inline'
+    response['Content-Disposition'] = f'{disposition}; filename="yolosys-{record.pk.hex[:12]}{path.suffix}"'
+    return response

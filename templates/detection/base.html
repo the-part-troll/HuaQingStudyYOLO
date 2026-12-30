@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}图片检测{% endblock %} · YOLOSYS</title>
+  <title>{% block title %}烟火检测{% endblock %} · YOLOSYS</title>
   <link rel="icon" href="{% static 'flame.png' %}">
   <link rel="stylesheet" href="{% static 'detection.css' %}">
   {% block head %}{% endblock %}
@@ -48,7 +48,7 @@
   <main>
     <nav class="tabs" aria-label="工作台">
       <a class="wood" href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>
-        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#scan"/></svg>图片检测
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#scan"/></svg>图片与视频
       </a>
       <a class="wood" href="{% url 'detection_records' %}" {% if request.resolver_match.url_name != 'dashboard' %}aria-current="page"{% endif %}>
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#book"/></svg>我的记录
