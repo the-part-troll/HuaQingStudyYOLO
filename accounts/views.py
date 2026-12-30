@@ -1,8 +1,10 @@
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.http import JsonResponse
+from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -11,7 +13,8 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from . import registration
 from .forms import EmailLoginForm, LoginForm, RegisterForm, RegistrationEmailForm
-from .models import User
+from .greetings import BEIJING
+from .models import DailyGreeting, User
 
 MAX_FAILURES = 5
 FAILURE_WINDOW = 5 * 60
@@ -35,6 +38,36 @@ class LoginLimit:
 
     def reset(self):
         cache.delete(self.key)
+
+
+@never_cache
+@login_required
+@require_http_methods(['GET', 'POST'])
+def account_settings(request):
+    if request.method == 'GET':
+        return render(request, 'account_settings.html')
+
+    action = request.POST.get('greeting')
+    if action not in ('enable', 'disable'):
+        return HttpResponseBadRequest('请选择开启或关闭智能问候。')
+    enable = action == 'enable'
+    with transaction.atomic():
+        user = User.objects.select_for_update().get(pk=request.user.pk)
+        if not user.is_active or user.session_version != request.user.session_version:
+            return redirect('home')
+        if enable and not user.has_verified_email:
+            messages.error(request, '需要已验证的邮箱才能开启智能问候。')
+        elif user.greeting_enabled != enable:
+            user.greeting_enabled = enable
+            user.save(update_fields=['greeting_enabled'])
+            if enable:
+                # 兼容功能上线前就已经登录的会话，当天不补发。
+                DailyGreeting.objects.get_or_create(
+                    user=user, day=timezone.localdate(timezone=BEIJING),
+                    defaults={'status': DailyGreeting.Status.SKIPPED},
+                )
+            messages.success(request, '已开启，最早从明天首次登录时开始判断。' if enable else '已关闭智能问候。')
+    return redirect('account_settings')
 
 
 @never_cache

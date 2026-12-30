@@ -21,7 +21,7 @@ from django.views.generic import RedirectView
 
 from accounts.admin import site
 from accounts.password_reset import ResetConfirmView, ResetRequestView
-from accounts.views import home, send_registration_code
+from accounts.views import account_settings, home, send_registration_code
 from detection import camera
 from detection import views as detection
 from . import views
@@ -29,6 +29,7 @@ from . import views
 urlpatterns = [
     path('', home, name='home'),
     path('dashboard/', detection.dashboard, name='dashboard'),
+    path('dashboard/settings/', account_settings, name='account_settings'),
     path('dashboard/camera/', camera.page, name='camera'),
     path('dashboard/camera/start/', camera.start, name='camera_start'),
     path('dashboard/camera/<uuid:pk>/frame/', camera.frame, name='camera_frame'),

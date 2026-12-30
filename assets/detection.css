@@ -44,7 +44,7 @@ canvas, .icon, .postcard { image-rendering: pixelated; }
 .account button { text-shadow: inherit; }
 .account button:hover { color: #ffda79; }
 .account > a { color: #ffe598; }
-.account > a:hover { text-decoration: underline; }
+.account > a:hover, .account > a[aria-current] { text-decoration: underline; text-underline-offset: 4px; }
 .heading .sub { overflow-wrap: anywhere; }
 main { width: min(956px, calc(100% - 90px)); margin: auto; padding: 24px 0 clamp(50px, 12vh, 138px); }
 .tabs { gap: 20px; padding-left: 22px; margin-bottom: 11px; }
@@ -132,6 +132,14 @@ code { font: 700 17px Consolas, monospace; }
 .primary:not(:disabled):active { transform: translateY(3px); }
 [aria-busy] .primary { cursor: wait; }
 .heading { justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+.preferences { grid-template-columns: 1.2fr minmax(300px, 1fr); }
+.preferences h2 { color: var(--green); font-size: 21px; }
+.preferences .settings { margin-top: 0; }
+.preferences dt { flex-shrink: 0; }
+.preferences dd { overflow-wrap: anywhere; text-align: right; }
+.preferences form { margin-top: 18px; }
+.preferences button { width: 100%; }
+.preferences .success { color: var(--green); }
 h1 small { font-size: 14px; letter-spacing: 0; }
 .link { color: var(--green); text-decoration: underline; text-underline-offset: 4px; }
 .link:hover { color: #ac4428; }
@@ -236,6 +244,7 @@ small { font-size: 13px; }
     .paper:has(.detail) { padding-block: 24px; }
 }
 @media (max-width: 790px) {
+    .account > span { display: none; }
     main { width: calc(100% - 44px); max-width: 600px; padding: 20px 0 45px; }
     .columns { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .drop { height: clamp(225px, 31vh, 325px); }

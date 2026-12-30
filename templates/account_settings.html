@@ -1,0 +1,36 @@
+{% extends "detection/base.html" %}
+{% block title %}账号设置{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#profile"/></svg>账号设置</h1>
+  <a class="link" href="{% url 'dashboard' %}">返回工作台</a>
+</div>
+<section class="columns preferences">
+  <div>
+    <h2>智能问候</h2>
+    <p>开启后，从明天起，每天首次登录时由 DeepSeek 判断是否适合给你发一封问候邮件。按北京时间计算，每天最多一封。</p>
+    <p class="sub">只分享星期、时段和距上次问候的天数。用户名、邮箱和检测记录不会发给 DeepSeek。</p>
+    <p class="sub">随时可以关闭。注册验证码和找回密码邮件不受影响。</p>
+  </div>
+  <div class="side">
+    <dl class="settings">
+      <div><dt>用户名</dt><dd>{{ user.username }}</dd></div>
+      <div><dt>邮箱</dt><dd>{{ user.email|default:"未设置" }}</dd></div>
+      <div><dt>接收智能问候</dt><dd>{% if user.greeting_enabled %}已开启{% else %}已关闭{% endif %}</dd></div>
+    </dl>
+    {% for message in messages %}<p role="status" class="{{ message.tags }}">{{ message }}</p>{% endfor %}
+    {% if user.has_verified_email or user.greeting_enabled %}
+      <form method="post">
+        {% csrf_token %}
+        {% if user.greeting_enabled %}
+          <button type="submit" class="primary" name="greeting" value="disable">关闭智能问候</button>
+        {% else %}
+          <button type="submit" class="primary" name="greeting" value="enable">开启智能问候</button>
+        {% endif %}
+      </form>
+    {% else %}
+      <p class="note">此账号没有已验证的邮箱，暂时无法开启问候。</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

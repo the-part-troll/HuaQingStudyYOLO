@@ -150,8 +150,10 @@ STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'assets']
 
 
-# 只取发信配置，避免把 .env 里的其他密钥写入 Django 设置。
+# 只读取项目使用的配置，密钥不写入页面或日志。
 _env = dotenv_values(BASE_DIR / '.env', encoding='utf-8-sig', interpolate=False)
+DEEPSEEK_API_KEY = (os.environ.get('DEEPSEEK_API_KEY', _env.get('DEEPSEEK_API_KEY')) or '').strip()
+DEEPSEEK_MODEL = 'deepseek-flash'
 # 重置链接只使用站点配置，不能信任请求传入的 Host。
 PASSWORD_RESET_TIMEOUT = 30 * 60
 _origin = os.environ.get('YOLOSYS_SITE_URL') or _env.get('YOLOSYS_SITE_URL') or 'http://127.0.0.1:8000'
