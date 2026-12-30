@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>YOLOSYS · 草地灭火</title>
+  <title>{{ site_name }} · 草地灭火</title>
   <link rel="icon" href="{% static 'flame.png' %}">
   <style>
     :root { --ink: #482638; --gold: #ffce73; --edge: clamp(16px, 3vw, 38px); }
@@ -72,7 +72,7 @@
 <body>
   <canvas id="meadow" tabindex="0" aria-label="草地灭火。把鼠标移到火苗上自动喷水，也可轻触火苗或使用方向键移动水壶。"></canvas>
   <header>
-    <canvas id="brand" role="img" aria-label="YOLOSYS"></canvas>
+    <canvas id="brand" role="img" aria-label="{{ site_name }}">{{ site_name }}</canvas>
     <div class="frame score">
       <canvas id="drop" aria-hidden="true"></canvas>
       <span>已扑灭</span>

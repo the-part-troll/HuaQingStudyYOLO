@@ -1,8 +1,13 @@
 from time import sleep
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, StreamingHttpResponse
 from django.views.decorators.cache import never_cache
+
+
+def site_context(request):
+    return {'site_name': settings.SITE_NAME}
 
 
 @never_cache

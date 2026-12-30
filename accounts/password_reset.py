@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 def send_reset_email(address, link):
     try:
         sent = send_mail(
-            'YOLOSYS 密码重置',
+            f'{settings.SITE_NAME} 密码重置',
             '请在 30 分钟内打开以下链接设置新密码。重置成功后链接立即失效。\n\n'
             f'{link}\n\n'
             '请勿转发此链接。如果你没有申请找回密码，请忽略这封邮件。',

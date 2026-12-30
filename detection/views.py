@@ -9,6 +9,7 @@ from django.core.files.storage import FileSystemStorage
 from django.core.paginator import Paginator
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import content_disposition_header
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
@@ -187,6 +188,6 @@ def result_file(request, pk, kind='image'):
         raise Http404 from None
     if video:
         response['Accept-Ranges'] = 'bytes'
-    disposition = 'attachment' if request.GET.get('download') == '1' else 'inline'
-    response['Content-Disposition'] = f'{disposition}; filename="yolosys-{record.pk.hex[:12]}{path.suffix}"'
+    filename = f'{settings.SITE_NAME}-{record.pk.hex[:12]}{path.suffix}'
+    response['Content-Disposition'] = content_disposition_header(request.GET.get('download') == '1', filename)
     return response

@@ -4,6 +4,7 @@ import math
 import secrets
 import time
 
+from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.core.mail import send_mail
@@ -48,8 +49,8 @@ def send_code(session, email):
     code = f'{secrets.randbelow(1_000_000):06d}'
     try:
         sent = send_mail(
-            'YOLOSYS 注册验证码',
-            f'你的 YOLOSYS 注册验证码是 {code}，5 分钟内有效。\n'
+            f'{settings.SITE_NAME} 注册验证码',
+            f'你的{settings.SITE_NAME}注册验证码是 {code}，5 分钟内有效。\n'
             '请在发起注册的浏览器中输入。请勿转发验证码。\n'
             '如果你没有申请注册，请忽略此邮件。',
             None, [email],

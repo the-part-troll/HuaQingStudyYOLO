@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}烟火检测{% endblock %} · YOLOSYS</title>
+  <title>{% block title %}烟火检测{% endblock %} · {{ site_name }}</title>
   <link rel="icon" href="{% static 'flame.png' %}">
   <link rel="stylesheet" href="{% static 'detection.css' %}">
   {% block head %}{% endblock %}
@@ -41,7 +41,7 @@
     </defs>
   </svg>
   <header class="top">
-    <a href="{% url 'home' %}" title="返回草地" aria-label="YOLOSYS · 返回草地"><canvas id="brand"></canvas></a>
+    <a href="{% url 'home' %}" title="返回草地" aria-label="{{ site_name }} · 返回草地"><canvas id="brand">{{ site_name }}</canvas></a>
     <div class="account wood">
       <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#profile"/></svg>
       <span title="{{ user.username }}">{{ user.username }}</span>

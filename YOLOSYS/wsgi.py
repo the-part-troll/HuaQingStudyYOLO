@@ -1,5 +1,5 @@
 """
-WSGI config for YOLOSYS project.
+火眼金壶的 WSGI 配置。
 
 It exposes the WSGI callable as a module-level variable named ``application``.
 

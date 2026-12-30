@@ -1,6 +1,7 @@
 from zoneinfo import ZoneInfo
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin.forms import AdminAuthenticationForm, AdminPasswordChangeForm
 from django.contrib.admin.models import LogEntry
@@ -51,8 +52,8 @@ class ManagerPasswordChange(AdminPasswordChangeForm):
 
 
 class ManagementSite(admin.AdminSite):
-    site_header = 'YOLOSYS 管理后台'
-    site_title = 'YOLOSYS'
+    site_header = f'{settings.SITE_NAME} 管理后台'
+    site_title = settings.SITE_NAME
     index_title = '管理概览'
     index_template = 'admin/overview.html'
     site_url = '/dashboard/'

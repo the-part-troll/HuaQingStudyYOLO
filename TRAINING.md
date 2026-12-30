@@ -1,4 +1,4 @@
-# 在 Kaggle 上用 YOLO26m 检测烟雾和火焰
+# 火眼金壶 · 在 Kaggle 上训练 YOLO26m 烟火检测模型
 
 本项目用 [D-Fire](https://github.com/gaia-solutions-on-demand/DFireDataset) 的原始矩形框微调 `yolo26m.pt`。检测结果包含类别、置信度和框的位置。类别顺序固定为 `0 = smoke`（烟雾）、`1 = fire`（火焰）。
 

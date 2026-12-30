@@ -3,6 +3,7 @@ from threading import Event, Thread
 from time import monotonic
 
 import psutil
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, close_old_connections
 from filelock import FileLock, Timeout
@@ -47,7 +48,7 @@ class Command(BaseCommand):
     def work(self, stop, once):
         next_cleanup = 0
         unavailable = jobs.database_error()
-        self.stdout.write('YOLOSYS 检测进程已就绪。')
+        self.stdout.write(f'{settings.SITE_NAME} 检测进程已就绪。')
         while not stop.is_set():
             try:
                 if monotonic() >= next_cleanup:

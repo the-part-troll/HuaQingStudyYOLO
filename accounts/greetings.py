@@ -105,7 +105,7 @@ def deliver(entry, when, version):
         return Status.SKIPPED
     try:
         sent = send_mail(
-            '来自 YOLOSYS 的一声问候',
+            f'来自{settings.SITE_NAME}的一声问候',
             message + '\n\n你已开启智能问候，可随时在工作台的「账号设置」中关闭。',
             None, [address],
         )
