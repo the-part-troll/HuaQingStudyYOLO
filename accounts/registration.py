@@ -21,22 +21,22 @@ def email_key(email):
     return salted_hmac('registration.email', email).hexdigest()
 
 
-def resend_wait(email):
+def resend_wait(email, purpose='signup'):
     if not email:
         return 0
-    until = cache.get('signup:cooldown:' + email_key(email.strip().lower()), 0)
+    until = cache.get(f'{purpose}:cooldown:' + email_key(email.strip().lower()), 0)
     return max(0, math.ceil(until - time.time()))
 
 
-def reserve_send(email, ip):
+def reserve_send(email, ip, *, purpose='signup'):
     """成功占用发信名额返回 0，否则返回需要等待的秒数。"""
     now = time.time()
-    cooldown = 'signup:cooldown:' + email_key(email)
+    cooldown = f'{purpose}:cooldown:' + email_key(email)
     if not cache.add(cooldown, now + RESEND_DELAY, RESEND_DELAY):
-        return max(1, resend_wait(email))
+        return max(1, resend_wait(email, purpose))
 
     # 同一 IP 每十分钟最多请求十封，防止轮换收件地址绕过冷却。
-    counter = f'signup:ip:{ip}:{int(now // 600)}'
+    counter = f'{purpose}:ip:{ip}:{int(now // 600)}'
     if not cache.add(counter, 1, 601) and cache.incr(counter) > 10:
         cache.delete(cooldown)
         return math.ceil(600 - now % 600)

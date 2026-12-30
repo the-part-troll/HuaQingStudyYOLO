@@ -10,7 +10,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 
 from . import registration
-from .forms import LoginForm, RegisterForm, RegistrationEmailForm
+from .forms import EmailLoginForm, LoginForm, RegisterForm, RegistrationEmailForm
 from .models import User
 
 MAX_FAILURES = 5
@@ -74,33 +74,41 @@ def home(request):
         return render(request, 'home.html')
 
     data = request.POST if request.method == 'POST' else None
-    register = (data if data is not None else request.GET).get('action') == 'register'
+    mode = (data if data is not None else request.GET).get('action')
+    if mode not in ('login', 'email_login', 'register'):
+        mode = 'login'
     # 本地开发用 Django 进程内缓存，按来源 IP 限制短时间内的登录失败次数。
     key = f"login-failures:{request.META.get('REMOTE_ADDR')}"
-    blocked = data is not None and not register and cache.get(key, 0) >= MAX_FAILURES
-    signin = LoginForm(request, data=None if register or blocked else data, auto_id='login_%s')
-    signup = RegisterForm(data if register else None, auto_id='register_%s')
+    blocked = data is not None and mode != 'register' and cache.get(key, 0) >= MAX_FAILURES
+    forms = {
+        'login': LoginForm(request, data if mode == 'login' and not blocked else None,
+                           auto_id='login_%s'),
+        'email_login': EmailLoginForm(request, data if mode == 'email_login' and not blocked else None,
+                                      auto_id='email_login_%s'),
+        'register': RegisterForm(data if mode == 'register' else None, auto_id='register_%s'),
+    }
+    form = forms[mode]
 
-    if signup.is_valid():
-        user = create_account(request, signup)
-        if user:
-            login(request, user)
-            return redirect(settings.LOGIN_REDIRECT_URL)
-
-    if signin.is_valid():
+    if mode == 'register':
+        if form.is_valid():
+            user = create_account(request, form)
+            if user:
+                login(request, user)
+                return redirect(settings.LOGIN_REDIRECT_URL)
+    elif form.is_valid():
         cache.delete(key)
-        login(request, signin.get_user())
+        login(request, form.get_user())
         if data.get('remember'):
             request.session.set_expiry(settings.SESSION_COOKIE_AGE)
         return redirect(settings.LOGIN_REDIRECT_URL)
 
-    if signin.is_bound:
+    elif form.is_bound:
         if not cache.add(key, 1, FAILURE_WINDOW):
             cache.incr(key)
 
     return render(request, 'home.html', {
-        'forms': {'login': signin, 'register': signup},
-        'active': 'register' if register else 'login',
+        'forms': forms,
+        'active': mode,
         'blocked': blocked,
-        'resend_wait': registration.resend_wait(signup['email'].value()) if signup.is_bound else 0,
+        'resend_wait': registration.resend_wait(data.get('email')) if mode == 'register' and data else 0,
     }, status=429 if blocked else 200)

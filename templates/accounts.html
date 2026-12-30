@@ -1,4 +1,4 @@
-{% if user.is_authenticated %}
+{% if user.is_authenticated and not reset_stage %}
   <nav class="frame account-menu" aria-label="我的账号">
     <strong title="{{ user.username }}">{{ user.username }}</strong>
     <a href="{% url '流式输出测试网页' %}">进入系统</a>
@@ -34,16 +34,23 @@
       <path id="eye" fill="currentColor" fill-rule="evenodd" d="M0 7h2V5h2V3h8v2h2v2h2v2h-2v2h-2v2H4v-2H2V9H0zM4 7v2h1v2h6V9h1V7h-1V5H5v2zm2-1h4v4H6z"/>
     </defs>
   </svg>
-  <button id="open-panel" class="frame account-menu" type="button" aria-controls="account-panel" hidden>登录 / 注册</button>
+  <button id="open-panel" class="frame account-menu" type="button" aria-controls="account-panel" hidden>{{ panel_title|default:'登录 / 注册' }}</button>
   <main id="account-panel" aria-labelledby="panel-title">
     <canvas id="sprig" aria-hidden="true"></canvas>
-    <h1 id="panel-title" class="frame">{% if active == 'register' %}注册账号{% else %}用户登录{% endif %}</h1>
+    <h1 id="panel-title" class="frame">{% if panel_title %}{{ panel_title }}{% elif active == 'register' %}注册账号{% else %}用户登录{% endif %}</h1>
     <button type="button" id="collapse" title="收起面板" aria-label="收起面板"></button>
     <div class="paper">
+      {% if reset_stage %}{% include 'password_reset.html' %}{% endif %}
       {% for mode, form in forms.items %}
         <form id="{{ mode }}" method="post" action="{% url 'home' %}" {% if mode != active %}hidden{% endif %}>
           {% csrf_token %}
           <input type="hidden" name="action" value="{{ mode }}">
+          {% if mode != 'register' %}
+            <nav class="login-tabs" aria-label="登录方式">
+              <a href="{% url 'home' %}" data-show="login" {% if mode == 'login' %}aria-current="page"{% endif %}>用户名登录</a>
+              <a href="?action=email_login" data-show="email_login" {% if mode == 'email_login' %}aria-current="page"{% endif %}>邮箱登录</a>
+            </nav>
+          {% endif %}
           {% for field in form %}
             <label for="{{ field.id_for_label }}">{{ field.label }}</label>
             <div class="input-box{% if field.name == 'code' %} code-box{% endif %}">
@@ -53,8 +60,10 @@
                        value="{{ field.value|default_if_none:'' }}" placeholder="请输入用户名" maxlength="150" required>
               {% elif field.name == 'email' %}
                 <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#letter"/></svg>
-                <input type="email" id="{{ field.id_for_label }}" name="email" autocomplete="email"
-                       value="{{ field.value|default_if_none:'' }}" placeholder="用于接收验证码" maxlength="254" required>
+                <input type="email" id="{{ field.id_for_label }}" name="email" maxlength="254" required
+                       autocomplete="{% if mode == 'register' %}email{% else %}username{% endif %}"
+                       value="{{ field.value|default_if_none:'' }}"
+                       placeholder="{% if mode == 'register' %}用于接收验证码{% else %}请输入已验证的邮箱{% endif %}">
               {% elif field.name == 'code' %}
                 <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#key"/></svg>
                 <input type="text" id="{{ field.id_for_label }}" name="code" inputmode="numeric" autocomplete="one-time-code"
@@ -64,7 +73,7 @@
               {% else %}
                 <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#lock"/></svg>
                 <input type="password" id="{{ field.id_for_label }}" name="{{ field.name }}" required
-                       autocomplete="{% if mode == 'login' %}current-password{% else %}new-password{% endif %}"
+                       autocomplete="{% if mode == 'register' %}new-password{% else %}current-password{% endif %}"
                        placeholder="{% if field.name == 'password1' %}至少 8 位{% elif field.name == 'password2' %}请再次输入密码{% else %}请输入密码{% endif %}">
                 <button class="reveal" type="button" aria-label="显示密码" title="显示密码">
                   <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#eye"/></svg>
@@ -75,13 +84,16 @@
             {% if field.errors %}<p class="error" data-field="{{ field.name }}" role="alert">{{ field.errors.0 }}</p>{% endif %}
           {% endfor %}
           {% if form.non_field_errors %}<p class="error" role="alert">{{ form.non_field_errors.0 }}</p>{% endif %}
-          {% if mode == 'login' %}
+          {% if mode != 'register' %}
             {% if blocked %}<p class="error" role="alert">尝试次数过多，请 5 分钟后再登录。</p>{% endif %}
-            <label class="remember"><input type="checkbox" name="remember" {% if request.POST.remember %}checked{% endif %}>记住我 14 天</label>
+            <div class="login-options">
+              <label class="remember"><input type="checkbox" name="remember" {% if request.POST.remember %}checked{% endif %}>记住我 14 天</label>
+              <a href="{% url 'password_reset' %}">忘记密码？</a>
+            </div>
           {% endif %}
-          <button class="submit" type="submit">{% if mode == 'login' %}登录{% else %}注册并登录{% endif %}</button>
+          <button class="submit" type="submit">{% if mode == 'register' %}注册并登录{% else %}登录{% endif %}</button>
           <div class="switch">
-            {% if mode == 'login' %}
+            {% if mode != 'register' %}
               还没有账号？<a href="?action=register" data-show="register">立即注册</a>
             {% else %}
               已有账号？<a href="{% url 'home' %}" data-show="login">返回登录</a>

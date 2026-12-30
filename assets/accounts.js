@@ -1,8 +1,4 @@
-const panel = document.querySelector('#account-panel');
-if (panel) {
-    const reopen = document.querySelector('#open-panel');
-    const currentForm = () => panel.querySelector('form:not([hidden])');
-    const signup = panel.querySelector('#register');
+function setupRegistration(signup) {
     const email = signup.elements.email;
     const send = signup.querySelector('#send-code');
     const status = signup.querySelector('#code-status');
@@ -55,6 +51,19 @@ if (panel) {
             signup.querySelector('.submit').disabled = false;
         }
     });
+}
+
+const panel = document.querySelector('#account-panel');
+if (panel) {
+    const reopen = document.querySelector('#open-panel');
+    const signup = panel.querySelector('#register');
+    if (signup) setupRegistration(signup);
+
+    function focusPanel() {
+        const target = panel.querySelector('form:not([hidden]) input:not([type="hidden"])')
+            || panel.querySelector('.recovery a');
+        target?.focus({preventScroll: true});
+    }
 
     function hidePasswords() {
         for (const button of panel.querySelectorAll('.reveal')) {
@@ -77,11 +86,11 @@ if (panel) {
             event.preventDefault();
             hidePasswords();
             const form = document.getElementById(button.dataset.show);
-            currentForm().hidden = true;
+            panel.querySelector('form:not([hidden])').hidden = true;
             form.hidden = false;
             panel.querySelector('.paper').scrollTop = 0;
-            document.querySelector('#panel-title').textContent = form.id === 'login' ? '用户登录' : '注册账号';
-            form.elements.username.focus();
+            document.querySelector('#panel-title').textContent = form.id === 'register' ? '注册账号' : '用户登录';
+            focusPanel();
         } else if (button.id === 'collapse') {
             hidePasswords();
             panel.hidden = true;
@@ -93,6 +102,6 @@ if (panel) {
     reopen.addEventListener('click', () => {
         reopen.hidden = true;
         panel.hidden = false;
-        currentForm().elements.username.focus({preventScroll: true});
+        focusPanel();
     });
 }

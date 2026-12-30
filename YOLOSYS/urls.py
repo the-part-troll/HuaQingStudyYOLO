@@ -15,17 +15,26 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.contrib.auth.views import LogoutView
+from django.contrib.auth.views import LogoutView, PasswordResetCompleteView, PasswordResetDoneView
 from django.templatetags.static import static
 from django.urls import path
 from django.views.generic import RedirectView
 
+from accounts.password_reset import ResetConfirmView, ResetRequestView
 from accounts.views import home, send_registration_code
 from . import views
 
 urlpatterns = [
     path('', home, name='home'),
     path('register/code/', send_registration_code, name='send_registration_code'),
+    path('password-reset/', ResetRequestView.as_view(), name='password_reset'),
+    path('password-reset/sent/', PasswordResetDoneView.as_view(
+        template_name='home.html', extra_context={'reset_stage': 'sent', 'panel_title': '查收邮件'},
+    ), name='password_reset_done'),
+    path('reset/<uidb64>/<token>/', ResetConfirmView.as_view(), name='password_reset_confirm'),
+    path('reset/complete/', PasswordResetCompleteView.as_view(
+        template_name='home.html', extra_context={'reset_stage': 'complete', 'panel_title': '重置成功'},
+    ), name='password_reset_complete'),
     path('logout/', LogoutView.as_view(), name='logout'),
     path('favicon.ico', RedirectView.as_view(url=static('flame.png'))),
     path('error', views.errorPage, name="错误返回网页"),

@@ -93,7 +93,42 @@ button.account-menu:hover { filter: brightness(1.15); }
     box-shadow: 0 0 0 3px #894128, inset 0 4px #ffdc91, inset 0 -4px #edba6d,
                 inset 4px 0 #ffe4a2, inset -4px 0 #ffe4a2;
 }
-.paper form { padding: 51px clamp(18px, 5vw, 28px) 22px; }
+.paper > form, .recovery { padding: 48px clamp(18px, 5vw, 28px) 22px; }
+.login-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-bottom: 15px;
+    border: 3px solid #874932;
+    background: #ebcc8d;
+    box-shadow: inset 0 3px #dba66c, 0 2px #fffbe5;
+}
+.login-tabs a {
+    padding: 8px 0;
+    color: #78513a;
+    font-size: 15px;
+    text-align: center;
+    text-decoration: none;
+}
+.login-tabs a + a { border-left: 3px solid #874932; }
+.login-tabs a[aria-current] {
+    color: #502a22;
+    background: #ffca64;
+    box-shadow: inset 0 4px #ffeb9d, inset 0 -4px #da823e;
+}
+.login-tabs a:hover { color: #165d48; }
+.login-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    font-size: 14px;
+}
+.recovery > p { margin: 0 0 18px; font-size: 15px; line-height: 1.7; text-wrap: balance; }
+.recovery > p[role] { text-align: center; }
+.recovery .mail-icon { display: block; margin: 0 auto 12px; width: 56px; shape-rendering: crispEdges; }
+.recovery .input-box input[type="email"] { padding-right: 8px; }
 .paper label { display: block; width: fit-content; margin-bottom: 6px; letter-spacing: 1px; }
 .paper label:not(:first-of-type) { margin-top: 17px; }
 .paper #register { padding-block: 44px 17px; }
@@ -153,7 +188,7 @@ button.account-menu:hover { filter: brightness(1.15); }
 }
 #account-panel #register .submit { margin: 15px 0 16px; height: 46px; }
 #account-panel .submit:disabled { cursor: wait; filter: grayscale(.45); }
-.paper label.remember { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; letter-spacing: 0; }
+.paper label.remember { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; cursor: pointer; letter-spacing: 0; }
 #account-panel .remember input {
     appearance: none;
     margin: 0;
@@ -197,8 +232,8 @@ button.account-menu:hover { filter: brightness(1.15); }
                       66% 60%, 66% 80%, 33% 80%, 33% 100%, 0 100%);
 }
 .switch { text-align: center; font-size: 15px; color: #78513a; }
-.switch a { color: #126750; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.switch a:hover { color: #93471c; }
+:is(.switch, .login-options, .recovery) a { color: #126750; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+:is(.switch, .login-options, .recovery) a:hover { color: #93471c; }
 
 @media (max-width: 600px), (max-height: 500px) {
     .account-menu { top: calc(var(--edge) + 56px); font-size: 14px; gap: 10px; padding: 0 10px; }
@@ -218,12 +253,12 @@ button.account-menu:hover { filter: brightness(1.15); }
     body:has(#account-panel:not([hidden])) #hint { display: none; }
     #account-panel { transform: translate(-50%, calc(-50% + 52px)); }
     .paper { max-height: calc(100dvh - 180px); }
-    .paper form { padding-block: 40px 16px; }
+    .paper > form, .recovery { padding-block: 40px 16px; }
     .paper label:not(:first-of-type) { margin-top: 11px; }
     #account-panel .submit { margin: 13px 0 16px; }
 }
 @media (max-height: 600px) {
-    .paper form { padding: 36px 16px 12px; }
+    .paper > form, .recovery { padding: 36px 16px 12px; }
     .paper label { font-size: 14px; margin-bottom: 4px; }
     .paper label:not(:first-of-type) { margin-top: 9px; }
     .input-box { height: 39px; }

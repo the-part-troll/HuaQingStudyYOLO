@@ -11,8 +11,13 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import re
+from copy import deepcopy
 from pathlib import Path
+from urllib.parse import urlsplit
 
+from django.core.exceptions import ImproperlyConfigured
+from django.utils.log import DEFAULT_LOGGING
 from dotenv import dotenv_values
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -140,6 +145,34 @@ STATICFILES_DIRS = [BASE_DIR / 'assets']
 
 # 只取发信配置，避免把 .env 里的其他密钥写入 Django 设置。
 _env = dotenv_values(BASE_DIR / '.env', encoding='utf-8-sig', interpolate=False)
+# 重置链接只使用站点配置，不能信任请求传入的 Host。
+PASSWORD_RESET_TIMEOUT = 30 * 60
+_origin = os.environ.get('YOLOSYS_SITE_URL') or _env.get('YOLOSYS_SITE_URL') or 'http://127.0.0.1:8000'
+_site = urlsplit(_origin)
+if (
+    not _site.hostname or _site.username is not None or _site.path not in ('', '/')
+    or _site.query or _site.fragment
+    or not (_site.scheme == 'https' or (
+        _site.scheme == 'http' and _site.hostname in ('localhost', '127.0.0.1', '::1')
+    ))
+):
+    raise ImproperlyConfigured('YOLOSYS_SITE_URL 应为站点根地址，非本机地址必须使用 HTTPS。')
+SITE_URL = f'{_site.scheme}://{_site.netloc}'
+
+
+def _mask_reset_link(record):
+    # runserver 默认输出完整请求路径，避免把邮件中的一次性令牌留在终端。
+    message = record.getMessage()
+    if '/reset/' in message:
+        record.msg = re.sub(r'/reset/[^/\s]+/[^/\s]+/', '/reset/[hidden]/', message)
+        record.args = ()
+    return True
+
+
+LOGGING = deepcopy(DEFAULT_LOGGING)
+LOGGING['filters']['mask_reset'] = {'()': 'django.utils.log.CallbackFilter', 'callback': _mask_reset_link}
+LOGGING['loggers']['django.server']['filters'] = ['mask_reset']
+
 _sender = os.environ.get('QQMAIL', _env.get('QQMAIL')) or ''
 _smtp_password = os.environ.get('QQMAIL_SMTP', _env.get('QQMAIL_SMTP')) or ''
 DEFAULT_FROM_EMAIL = _sender
