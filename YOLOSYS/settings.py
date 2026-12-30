@@ -109,7 +109,6 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 # 检测结果不挂到 STATIC_URL 或 MEDIA_URL。读取文件前必须核对记录归属。
 DETECTION_ROOT = BASE_DIR / 'private' / 'results'
 FIRE_WEIGHTS = BASE_DIR / 'output' / 'weights' / 'best.pt'
-FIRE_CONFIDENCE = 0.30
 CAMERA_WEIGHTS = BASE_DIR / 'models' / 'yolo26m.pt'
 CAMERA_CONFIDENCE = 0.30
 

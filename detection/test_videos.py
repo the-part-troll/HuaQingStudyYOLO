@@ -1,4 +1,5 @@
 from datetime import timedelta
+from hashlib import sha256
 from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,6 +19,8 @@ from accounts.models import User
 from . import jobs, videos
 from .management.commands.detection_worker import Command
 from .models import DetectionRecord as Record
+
+VERSION = sha256(b'').hexdigest()
 
 
 def clip(size=(240, 160), frames=24, fps=12):
@@ -51,7 +54,7 @@ class VideoTests(TestCase):
     @patch('detection.images.predict')
     def test_queue_timeline_and_seeking(self, predict):
         box = {'class_id': 1, 'confidence': .83, 'xyxy': [20, 40, 130, 120]}
-        predict.side_effect = [('f' * 64, [box] if i == 3 else []) for i in range(6)]
+        predict.side_effect = [(VERSION, [box] if i == 3 else []) for i in range(6)]
         result = self.client.post(reverse('dashboard'), {'media': clip()})
         row = Record.objects.get()
         status = reverse('detection_status', args=[row.pk])
@@ -149,7 +152,7 @@ class VideoTests(TestCase):
             Record.objects.update(updated_at=timezone.now() - timedelta(minutes=4))
             jobs.mark_interrupted()
             jobs.retry(self.owner, row.pk)
-            return 'a' * 64, [], '过期结果'
+            return VERSION, [], '过期结果'
 
         with patch('detection.videos.process', side_effect=interrupt):
             jobs.run_next()
@@ -158,7 +161,7 @@ class VideoTests(TestCase):
         self.assertTrue(jobs.source_path(row).is_file())
         self.assertFalse(list(self.root.glob('*.mp4')))
 
-    @patch('detection.images.predict', return_value=('f' * 64, []))
+    @patch('detection.images.predict', return_value=(VERSION, []))
     def test_retry_and_retention(self, predict):
         row = jobs.submit(self.owner, clip())
         jobs._claim()
@@ -204,7 +207,7 @@ class VideoTests(TestCase):
     def test_failure_discards_incomplete_output(self):
         row = jobs.submit(self.owner, clip())
         with patch('detection.images.predict', side_effect=[
-            ('a' * 64, []), ValidationError('视频处理异常'),
+            (VERSION, []), ValidationError('视频处理异常'),
         ]):
             jobs.run_next()
         row.refresh_from_db()

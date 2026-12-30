@@ -1,0 +1,36 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block title %}{{ title }} · {{ site_header }}{% endblock %}
+{% block branding %}
+  <div id="site-name">
+    <a href="{% url 'admin:index' %}"><img src="{% static 'flame.png' %}" alt="">{{ site_header }}</a>
+  </div>
+  {% if user.is_anonymous %}{% include "admin/color_theme_toggle.html" %}{% endif %}
+{% endblock %}
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    html[data-theme] {
+      --header-bg: #204d40; --header-branding-color: #ffdc86;
+      --breadcrumbs-bg: #326553; --breadcrumbs-fg: #ffefc8; --breadcrumbs-link-fg: white;
+      --button-bg: #287457; --button-hover-bg: #20513e;
+      --default-button-bg: #1c6749; --default-button-hover-bg: #204d40;
+    }
+    html[data-theme="light"], html[data-theme="auto"] {
+      --primary: #376e59; --secondary: #235942; --link-fg: #146447;
+      --link-hover-color: #9a4827; --darkened-bg: #f3f7f5; --selected-bg: #e3efe7;
+    }
+    @media (prefers-color-scheme: dark) {
+      html[data-theme="auto"] {
+        --link-fg: #99ddc5; --link-hover-color: #ffe18c; --darkened-bg: #1b2421; --selected-bg: #263b32;
+      }
+    }
+    #site-name a { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; }
+    #site-name img { width: 28px; height: 28px; image-rendering: pixelated; }
+    #header { border-bottom: 3px solid #dc974a; }
+    .module caption, .module h2 { background: #376e59; color: white; }
+    .module caption a.section { color: white; }
+    .field-change_message, .field-filename_label, .field-result { overflow-wrap: anywhere; }
+    #changelist-filter input[type="date"] { max-width: 100%; }
+  </style>
+{% endblock %}

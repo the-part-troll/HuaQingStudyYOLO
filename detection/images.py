@@ -50,28 +50,38 @@ def inference_lock(timeout=-1):
 
 
 def load_model(path):
-    return _load_model(path, path.stat().st_mtime_ns)
+    stat = path.stat()
+    return _load_model(path, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
+
+
+def fingerprint(path):
+    with path.open('rb') as file:
+        return hashlib.file_digest(file, 'sha256').hexdigest()
 
 
 @lru_cache(maxsize=1)
-def _load_model(path, modified_ns):
+def _load_model(path, modified_ns, changed_ns, size):
     # 文件被替换后，修改时间改变，缓存自动失效。
     os.environ.setdefault('YOLO_OFFLINE', 'true')
     os.environ.setdefault('YOLO_AUTOINSTALL', 'false')
     from ultralytics import YOLO
 
-    with path.open('rb') as f:
-        version = hashlib.file_digest(f, 'sha256').hexdigest()
+    version = fingerprint(path)
     model = YOLO(str(path), task='detect')
+    return model, version
+
+
+def load_fire_model(path):
+    model, version = load_model(path)
+    if model.task != 'detect' or model.names != {0: 'smoke', 1: 'fire'}:
+        raise ValidationError('权重必须是烟雾和火焰两类的目标检测模型。')
     return model, version
 
 
 def predict(image, path, threshold):
     # 单机 CPU 一次做一张图，避免并发访问同一预测器。
     with _model_lock:
-        model, version = load_model(path)
-        if model.names != {0: 'smoke', 1: 'fire'}:
-            raise ValueError('权重类别与 D-Fire 不匹配')
+        model, version = load_fire_model(path)
         result = model.predict(
             source=image, imgsz=640, conf=threshold, device='cpu', verbose=False, save=False,
         )[0]

@@ -1,0 +1,67 @@
+{% extends "admin/base_site.html" %}
+{% load tz %}
+{% block bodyclass %}overview{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .overview #content { max-width: 1080px; margin: 0 auto; padding-top: 36px; }
+    .overview h1 { color: var(--body-fg); font-weight: 600; }
+    .overview .shortcuts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 20px 0 32px; }
+    .overview .shortcuts a { padding: 20px; border: 1px solid var(--hairline-color); border-radius: 8px; background: var(--darkened-bg); font-weight: 600; text-decoration: none; }
+    .overview .shortcuts a:hover { border-color: currentColor; }
+    .overview .shortcuts strong { display: block; margin: 10px 0; color: var(--body-fg); font-size: 26px; }
+    .overview .shortcuts span { color: var(--body-quiet-color); font-weight: 400; }
+    .overview .log-title { display: flex; align-items: center; justify-content: space-between; }
+    .overview h2 { font-size: 18px; margin: 0 0 12px; }
+    .overview table { width: 100%; }
+    .overview td { padding: 13px 10px; overflow-wrap: anywhere; }
+    .overview td:first-child { white-space: nowrap; }
+    .overview .empty { background: var(--darkened-bg); padding: 24px; margin: 0; text-align: center; color: var(--body-quiet-color); }
+    @media (max-width: 767px) {
+      .overview #content { padding-top: 20px; }
+      .overview .shortcuts { grid-template-columns: 1fr; gap: 10px; margin: 14px 0 22px; }
+      .overview .shortcuts a { padding: 12px 16px; }
+      .overview .shortcuts strong { float: right; margin: 0; font-size: 20px; }
+      .overview .shortcuts span { display: block; margin-top: 5px; }
+      .overview td, .overview th { padding: 8px 4px; }
+      .overview table { table-layout: fixed; }
+      .overview th:first-child { width: 58px; }
+      .overview th:nth-child(2) { width: 42px; }
+      .overview th:nth-child(3) { width: 26%; }
+      .overview td:first-child { white-space: normal; }
+      .overview th span { display: block; }
+    }
+  </style>
+{% endblock %}
+{% block content %}
+<div id="content-main">
+  <nav class="shortcuts" aria-label="管理入口">
+    <a href="{% url 'admin:accounts_user_changelist' %}">用户管理 →<strong>{{ accounts.total }}</strong><span>普通用户 · 已封禁 {{ accounts.banned }} 人</span></a>
+    <a href="{% url 'admin:detection_detectionrecord_changelist' %}">检测记录 →<strong>{{ record_count }}</strong><span>所有用户的图片、视频和摄像头记录</span></a>
+    <a href="{% url 'admin:detection_firemodel_changelist' %}">火灾模型 →<strong>{{ current_model.get_code_display }}</strong><span>置信度阈值 {{ current_model.threshold_percent }}% · 图片和视频</span></a>
+  </nav>
+  <div class="log-title">
+    <h2>最近操作</h2>
+    <a href="{% url 'admin:admin_logentry_changelist' %}">全部操作日志 →</a>
+  </div>
+  {% if recent %}
+    <table>
+      <thead><tr><th>时间<span>（北京）</span></th><th>管理员</th><th>对象</th><th>操作详情</th></tr></thead>
+      <tbody>
+        {% for entry in recent %}
+          <tr>
+            <td>{{ entry.action_time|timezone:'Asia/Shanghai'|date:'m-d H:i:s' }}</td>
+            <td>{{ entry.user.username }}</td>
+            <td>{{ entry.object_repr }}</td>
+            <td>{{ entry.brief|truncatechars:45 }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty">暂无操作。封禁、解封、模型切换和阈值调整都会记录在这里。</p>
+  {% endif %}
+</div>
+{% endblock %}

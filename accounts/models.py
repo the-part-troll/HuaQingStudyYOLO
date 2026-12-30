@@ -6,6 +6,16 @@ class User(AbstractUser):
     # 旧账号与后台创建的账号可以没有邮箱。注册表单会单独要求必填。
     email = models.EmailField('邮箱', unique=True, blank=True, null=True)
     email_verified_at = models.DateTimeField('邮箱验证时间', blank=True, null=True)
+    session_version = models.PositiveIntegerField(default=0, editable=False)
+
+    @property
+    def is_manager(self):
+        return self.is_active and self.is_staff and self.is_superuser
+
+    def _get_session_auth_hash(self, secret=None):
+        # 兼容从未被封禁的旧会话。状态变更后，旧设备即使在解封后才访问也会失效。
+        digest = super()._get_session_auth_hash(secret)
+        return f'{digest}:{self.session_version}' if self.session_version else digest
 
     def save(self, *args, **kwargs):
         self.email = (self.email or '').strip().lower() or None

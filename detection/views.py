@@ -13,16 +13,22 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from . import camera, images, jobs
-from .models import DetectionRecord
+from .models import DetectionRecord, FireModel
+
+
+def _readable(user):
+    # 管理员共享只读的结果展示。个人列表和重试操作仍只针对本人。
+    return DetectionRecord.objects.all() if user.is_manager else user.detections.all()
 
 
 @never_cache
 @login_required
 @require_http_methods(['GET', 'POST'])
 def dashboard(request):
+    config = FireModel.objects.get(pk=1)
     context = {
-        'model_name': settings.FIRE_WEIGHTS.name,
-        'threshold': round(settings.FIRE_CONFIDENCE * 100),
+        'model_name': config.get_code_display(),
+        'threshold': config.threshold_percent,
     }
     if jobs.database_error().exists():
         context['error'] = '检测队列暂时无法读写数据库，请检查检测表权限，恢复后刷新本页。'
@@ -79,9 +85,11 @@ def _rows(boxes):
 @login_required
 @require_safe
 def detail(request, pk):
-    camera.expire(request.user)
-    record = get_object_or_404(request.user.detections, pk=pk)
+    record = get_object_or_404(_readable(request.user).select_related('owner'), pk=pk)
     if record.is_camera:
+        if record.pending:
+            camera.expire(record.owner)
+            record.refresh_from_db()
         peaks = sorted(record.boxes, key=lambda item: -item['confidence'])
         return render(request, 'detection/detail.html', {
             'record': record, 'threshold': round(record.threshold * 100),
@@ -110,9 +118,9 @@ def detail(request, pk):
 @login_required
 @require_safe
 def status(request, pk):
-    record = get_object_or_404(request.user.detections.only('kind', 'status', 'progress', 'updated_at'), pk=pk)
+    record = get_object_or_404(_readable(request.user).only('owner_id', 'kind', 'status', 'progress'), pk=pk)
     if record.is_camera and record.pending:
-        camera.expire(request.user)
+        camera.expire(record.owner_id)
         record.refresh_from_db(fields=['status'])
     return JsonResponse({'status': record.status, 'label': record.status_label,
                          'progress': None if record.is_camera else record.progress, 'pending': record.pending})
@@ -164,7 +172,7 @@ def _partial_video(path, header):
 @require_safe
 def result_file(request, pk, kind='image'):
     record = get_object_or_404(
-        request.user.detections.defer('boxes'), pk=pk, kind=kind, status=DetectionRecord.Status.DONE,
+        _readable(request.user).defer('boxes'), pk=pk, kind=kind, status=DetectionRecord.Status.DONE,
     )
     if not record.result_name or record.result_expired:
         raise Http404

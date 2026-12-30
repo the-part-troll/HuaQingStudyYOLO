@@ -3,6 +3,12 @@
 {% block title %}检测结果{% endblock %}
 {% block head %}{% if record.pending %}<noscript><meta http-equiv="refresh" content="5"></noscript>{% endif %}{% endblock %}
 {% block content %}
+{% if user.is_manager %}
+  <div class="heading">
+    <span class="sub">所属用户　{{ record.owner.username }}</span>
+    <a class="link" href="{% url 'admin:detection_detectionrecord_changelist' %}">全部检测记录 →</a>
+  </div>
+{% endif %}
 <div class="heading">
   {% if record.is_camera %}
   <h1><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#camera-icon"/></svg>摄像头识别记录</h1>
@@ -46,7 +52,7 @@
     {% else %}
       <p>{{ record.summary }}</p>
       {% for message in messages %}<p class="error" role="alert">{{ message }}</p>{% endfor %}
-      <form method="post" action="{% url 'detection_retry' record.pk %}">{% csrf_token %}<button class="primary">重新排队</button></form>
+      {% if record.owner_id == user.pk %}<form method="post" action="{% url 'detection_retry' record.pk %}">{% csrf_token %}<button class="primary">重新排队</button></form>{% endif %}
     {% endif %}
   </section>
 {% else %}

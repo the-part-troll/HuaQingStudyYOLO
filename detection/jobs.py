@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from . import camera, images, videos
-from .models import DetectionRecord as Record
+from .models import DetectionRecord as Record, FireModel
 
 logger = logging.getLogger(__name__)
 Status = Record.Status
@@ -45,7 +45,9 @@ def check_space(size):
 
 def _check_limit(user):
     # 同一账号同时提交时，先锁用户行，再检查待处理数量。
-    User.objects.select_for_update().only('pk').get(pk=user.pk, is_active=True)
+    owner = User.objects.select_for_update().get(pk=user.pk)
+    if not owner.is_active or owner.session_version != user.session_version:
+        raise ValidationError('账号状态已改变，请重新登录。')
     uploads = user.detections.exclude(kind=Record.Kind.CAMERA)
     if uploads.filter(status__in=[Status.QUEUED, Status.RUNNING]).count() >= MAX_PENDING:
         raise ValidationError(f'最多可同时提交 {MAX_PENDING} 个任务，请等待已有任务完成。')
@@ -58,10 +60,7 @@ def submit(user, upload):
         videos.validate_video(upload)
     else:
         images.decode_image(upload).close()
-    record = Record(
-        owner=user, kind=kind, filename=PureWindowsPath(upload.name).name[:255],
-        weight_name=settings.FIRE_WEIGHTS.name, threshold=settings.FIRE_CONFIDENCE,
-    )
+    record = Record(owner=user, kind=kind, filename=PureWindowsPath(upload.name).name[:255])
     source = source_path(record)
     try:
         with transaction.atomic():
@@ -69,6 +68,16 @@ def submit(user, upload):
             with source.open('xb') as target:
                 for chunk in upload.chunks():
                     target.write(chunk)
+            # 提交时同时固定模型和阈值，排队与重试期间沿用这份配置。
+            config = FireModel.objects.select_for_update().get(pk=1)
+            record.weight_name = config.path.name
+            record.threshold = config.threshold_percent / 100
+            try:
+                record.weight_sha256 = images.fingerprint(config.path)
+            except OSError as exc:
+                raise ValidationError('检测模型不可用，请联系管理员。') from exc
+            if config.sha256 and config.sha256 != record.weight_sha256:
+                raise ValidationError('模型文件已变化，请联系管理员重新验证。')
             record.save(force_insert=True)
     except Exception:
         source.unlink(missing_ok=True)
@@ -81,6 +90,16 @@ def mark_interrupted():
     Record.objects.exclude(kind=Record.Kind.CAMERA).filter(status=Status.RUNNING, updated_at__lt=now - TIMEOUT).update(
         status=Status.INTERRUPTED, summary='处理进程中断，可在一小时内重试。', updated_at=now,
     )
+
+
+def cancel_for_user(user):
+    """在封号事务中取消待处理任务，正在推理的进程无法再发布结果。"""
+    now = timezone.now()
+    uploads = user.detections.exclude(kind=Record.Kind.CAMERA)
+    uploads.filter(status__in=[Status.QUEUED, Status.RUNNING, Status.INTERRUPTED]).update(
+        status=Status.FAILED, summary='账号已停用，检测已取消。', finished_at=now, updated_at=now,
+    )
+    camera.cancel_for_user(user)
 
 
 @transaction.atomic
@@ -145,11 +164,13 @@ def _process(record):
 
     try:
         check_space(0)
-        if not record.owner.is_active:
+        if not record.owner.is_active or not active.exists():
             raise ValidationError('账号不可用，已取消检测。')
-        weights = settings.FIRE_WEIGHTS
-        if weights.name != record.weight_name or not weights.is_file():
+        weights = FireModel.path_for(record.weight_name)
+        if not weights.is_file():
             raise ValidationError('检测模型不可用，请检查权重文件。')
+        if record.weight_sha256 and images.fingerprint(weights) != record.weight_sha256:
+            raise ValidationError('提交时的权重文件已变化，请重新提交。')
         if not source.is_file():
             raise ValidationError('上传文件不可用，请重新提交。')
         if video:
@@ -161,13 +182,16 @@ def _process(record):
             summary = images.summarize(boxes)
             output.write_bytes(images.annotated_jpeg(image, boxes))
 
-        if not User.objects.filter(pk=record.owner_id, is_active=True).exists():
-            raise ValidationError('账号不可用，已取消检测。')
-        now = timezone.now()
-        published = finished = active.update(
-            status=Status.DONE, progress=100, summary=summary, boxes=boxes,
-            result_name=name, weight_sha256=version, finished_at=now, updated_at=now,
-        )
+        if record.weight_sha256 and version != record.weight_sha256:
+            raise ValidationError('推理所用的模型版本与提交时不符，请重新提交。')
+        with transaction.atomic():
+            if not User.objects.select_for_update().get(pk=record.owner_id).is_active:
+                raise ValidationError('账号不可用，已取消检测。')
+            now = timezone.now()
+            published = finished = active.update(
+                status=Status.DONE, progress=100, summary=summary, boxes=boxes,
+                result_name=name, weight_sha256=version, finished_at=now, updated_at=now,
+            )
     except Superseded:
         pass
     except Exception as exc:
@@ -181,7 +205,7 @@ def _process(record):
     finally:
         if not published:
             output.unlink(missing_ok=True)
-        if finished:
+        if finished or Record.objects.filter(pk=record.pk, status=Status.FAILED).exists():
             source.unlink(missing_ok=True)
 
 

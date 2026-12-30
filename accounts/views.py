@@ -17,6 +17,26 @@ MAX_FAILURES = 5
 FAILURE_WINDOW = 5 * 60
 
 
+class LoginLimit:
+    """首页和管理后台按来源 IP 共用同一份登录失败计数。"""
+
+    def __init__(self, request):
+        self.key = f"login-failures:{request.META.get('REMOTE_ADDR')}"
+
+    def blocked(self):
+        return cache.get(self.key, 0) >= MAX_FAILURES
+
+    def failed(self):
+        if not cache.add(self.key, 1, FAILURE_WINDOW):
+            try:
+                cache.incr(self.key)
+            except ValueError:  # 计数在两次缓存操作之间过期
+                cache.add(self.key, 1, FAILURE_WINDOW)
+
+    def reset(self):
+        cache.delete(self.key)
+
+
 @never_cache
 @require_POST
 def send_registration_code(request):
@@ -77,9 +97,8 @@ def home(request):
     mode = (data if data is not None else request.GET).get('action')
     if mode not in ('login', 'email_login', 'register'):
         mode = 'login'
-    # 本地开发用 Django 进程内缓存，按来源 IP 限制短时间内的登录失败次数。
-    key = f"login-failures:{request.META.get('REMOTE_ADDR')}"
-    blocked = data is not None and mode != 'register' and cache.get(key, 0) >= MAX_FAILURES
+    limit = LoginLimit(request)
+    blocked = data is not None and mode != 'register' and limit.blocked()
     forms = {
         'login': LoginForm(request, data if mode == 'login' and not blocked else None,
                            auto_id='login_%s'),
@@ -96,15 +115,14 @@ def home(request):
                 login(request, user)
                 return redirect(settings.LOGIN_REDIRECT_URL)
     elif form.is_valid():
-        cache.delete(key)
+        limit.reset()
         login(request, form.get_user())
         if data.get('remember'):
             request.session.set_expiry(settings.SESSION_COOKIE_AGE)
         return redirect(settings.LOGIN_REDIRECT_URL)
 
     elif form.is_bound:
-        if not cache.add(key, 1, FAILURE_WINDOW):
-            cache.incr(key)
+        limit.failed()
 
     return render(request, 'home.html', {
         'forms': forms,

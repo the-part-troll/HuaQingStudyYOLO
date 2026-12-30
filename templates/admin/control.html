@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+{% endblock %}
+{% block content %}
+<div id="content-main" style="max-width: 700px">
+  <form method="post">
+    {% csrf_token %}
+    <fieldset class="module aligned">
+      <h2>操作说明</h2>
+      <div class="form-row">
+        <p style="margin:0">{{ hint }}</p>
+        {% if fingerprint %}<p style="margin:8px 0 0; overflow-wrap:anywhere">SHA-256　<code>{{ fingerprint }}</code></p>{% endif %}
+      </div>
+      {{ form.non_field_errors }}
+      {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+      {% for field in form.visible_fields %}
+        <div class="form-row">
+          {{ field.errors }}
+          <div class="flex-container">{{ field.label_tag }}{{ field }}</div>
+          {% if field.help_text %}<div class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
+        </div>
+      {% endfor %}
+    </fieldset>
+    <div class="submit-row">
+      <input type="submit" class="default" {% if danger %}style="background: var(--delete-button-bg)"{% endif %} value="{{ submit }}">
+      <a class="closelink" href="{{ back }}">返回</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

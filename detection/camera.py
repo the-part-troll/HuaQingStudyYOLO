@@ -61,17 +61,17 @@ def _sessions(user=None):
     return rows.filter(owner=user) if user is not None else rows
 
 
-def _finish(record, *, timeout=False, failed=False):
+def _finish(record, *, timeout=False, error=''):
     end = record.updated_at if timeout else timezone.now()
     seconds = max(0, int((end - record.started_at).total_seconds()))
     duration = f'{seconds // 3600:02d}:{seconds // 60 % 60:02d}:{seconds % 60:02d}'
     result = f'识别到 {len(record.boxes)} 类物体' if record.boxes else '未检测到物体'
     if not record.weight_sha256:
         result = '未完成有效检测'
-    reason = ' · 超时结束' if timeout else ' · 检测异常' if failed else ''
+    reason = ' · 超时结束' if timeout else f' · {error}' if error else ''
     # 与晚到的帧、重复的停止请求互斥。超时时长截至最后一次收到画面。
     _sessions().filter(pk=record.pk, status=Record.Status.RUNNING, updated_at=record.updated_at).update(
-        status=Record.Status.FAILED if failed else Record.Status.DONE,
+        status=Record.Status.FAILED if error else Record.Status.DONE,
         finished_at=end, summary=f'{duration} · {result}{reason}',
     )
 
@@ -79,6 +79,11 @@ def _finish(record, *, timeout=False, failed=False):
 def expire(user=None):
     for record in _sessions(user).filter(status=Record.Status.RUNNING, updated_at__lt=timezone.now() - IDLE):
         _finish(record, timeout=True)
+
+
+def cancel_for_user(user):
+    for record in _sessions(user).select_for_update().filter(status=Record.Status.RUNNING):
+        _finish(record, error='账号已停用')
 
 
 @never_cache
@@ -99,7 +104,9 @@ def page(request):
 def start(request):
     if not settings.CAMERA_WEIGHTS.is_file():
         return JsonResponse({'error': '通用检测模型不可用，请检查 yolo26m.pt。'}, status=503)
-    User.objects.select_for_update().only('pk').get(pk=request.user.pk, is_active=True)
+    owner = User.objects.select_for_update().get(pk=request.user.pk)
+    if not owner.is_active or owner.session_version != request.user.session_version:
+        return JsonResponse({'error': '账号状态已改变，请重新登录。'}, status=403)
     expire(request.user)
     if _sessions(request.user).filter(status=Record.Status.RUNNING).exists():
         return JsonResponse({'error': '此账号已有摄像头在运行。请先停止，断线后可等 30 秒再试。'}, status=409)
@@ -180,7 +187,7 @@ def frame(request, pk):
     except Exception:
         logger.exception('摄像头识别失败，记录编号 %s', record.pk)
         record.refresh_from_db()
-        _finish(record, failed=True)
+        _finish(record, error='检测异常')
         return JsonResponse({'error': '识别失败，已关闭摄像头，请稍后重试。'}, status=503)
     finally:
         image.close()

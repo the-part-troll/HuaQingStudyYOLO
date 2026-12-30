@@ -1,0 +1,10 @@
+<details data-filter-title="{{ title }}" open>
+  <summary>{{ title }}</summary>
+  <form method="get" style="padding:0 12px 12px">
+    {% for key, value in spec.params %}
+      <input type="hidden" name="{{ key }}" value="{{ value }}">
+    {% endfor %}
+    <input type="date" name="day" aria-label="{{ title }}" value="{{ spec.value|default:'' }}">
+    <button type="submit">筛选</button>
+  </form>
+</details>

@@ -1,3 +1,4 @@
+from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,6 +13,8 @@ from accounts.models import User
 from . import jobs
 from .models import DetectionRecord
 
+VERSION = sha256(b'').hexdigest()
+
 
 def upload(name='测试.png', fmt='PNG', size=(240, 160)):
     output = BytesIO()
@@ -24,7 +27,9 @@ class DetectionTests(TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        conf = override_settings(DETECTION_ROOT=self.root)
+        weights = self.root / 'best.pt'
+        weights.touch()
+        conf = override_settings(DETECTION_ROOT=self.root, FIRE_WEIGHTS=weights)
         conf.enable()
         self.addCleanup(conf.disable)
         self.owner = User.objects.create_user('ranger')
@@ -45,7 +50,7 @@ class DetectionTests(TestCase):
         self.assertEqual(self.client.get('/streamTest').status_code, 200)
         self.assertFalse(DetectionRecord.objects.exists())
 
-    @patch('detection.images.predict', return_value=('a' * 64, [
+    @patch('detection.images.predict', return_value=(VERSION, [
         {'class_id': 1, 'confidence': .864, 'xyxy': [20, 30, 150, 120]},
         {'class_id': 0, 'confidence': .745, 'xyxy': [80, 70, 210, 150]},
     ]))
@@ -65,7 +70,7 @@ class DetectionTests(TestCase):
         self.assertEqual(row.status, 'done')
         self.assertEqual(row.threshold, .30)
         self.assertEqual(row.weight_name, 'best.pt')
-        self.assertEqual(row.weight_sha256, 'a' * 64)
+        self.assertEqual(row.weight_sha256, VERSION)
         self.assertGreaterEqual(row.finished_at, row.started_at)
         self.assertEqual(row.boxes[1]['xyxy'], [80, 70, 210, 150])
         self.assertNotIn('独有图片', row.result_name)
@@ -110,7 +115,7 @@ class DetectionTests(TestCase):
         self.assertFalse(DetectionRecord.objects.exists())
         self.assertFalse(list(self.root.glob('**/*.input')))
 
-    @patch('detection.images.predict', return_value=('b' * 64, []))
+    @patch('detection.images.predict', return_value=(VERSION, []))
     def test_no_detections_and_unavailable_file(self, predict):
         response = self.client.post(self.dashboard, {'image': upload()})
         jobs.run_next()

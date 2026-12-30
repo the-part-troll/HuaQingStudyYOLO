@@ -45,6 +45,7 @@
     <div class="account wood">
       <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#profile"/></svg>
       <span title="{{ user.username }}">{{ user.username }}</span>
+      {% if user.is_manager %}<a href="{% url 'admin:index' %}">管理后台</a>{% endif %}
       <form action="{% url 'logout' %}" method="post">{% csrf_token %}<button>退出登录</button></form>
     </div>
   </header>
