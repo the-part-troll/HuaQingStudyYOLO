@@ -9,6 +9,8 @@ runs/
 /output/
 /private/
 /dataset/
+/PROJECT_PLAN.md
+/TRAINING.md
 # C extensions
 *.so
 
