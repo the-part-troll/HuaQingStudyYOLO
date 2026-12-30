@@ -4,10 +4,38 @@
 {% block head %}{% if record.pending %}<noscript><meta http-equiv="refresh" content="5"></noscript>{% endif %}{% endblock %}
 {% block content %}
 <div class="heading">
+  {% if record.is_camera %}
+  <h1><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#camera-icon"/></svg>摄像头识别记录</h1>
+  <a class="link" href="{% url 'camera' %}">返回摄像头 →</a>
+  {% else %}
   <h1>{% if record.pending %}检测进度{% else %}检测结果{% endif %}</h1>
   <a class="link" href="{% url 'dashboard' %}">继续检测 →</a>
+  {% endif %}
 </div>
-{% if record.pending or record.status == 'paused' %}
+{% if record.is_camera %}
+  <div class="columns camera-history" {% if record.pending %}data-job="{% url 'detection_status' record.pk %}"{% endif %}>
+    <section>
+      <div class="sub">{{ record.started_at|timezone:'Asia/Shanghai'|date:'Y-m-d H:i:s' }} · <span data-state>{{ record.status_label }}</span></div>
+      <p class="summary">{{ record.summary|default:"结束后可查看完整摘要" }}</p>
+      <div class="version">
+        <span title="{{ record.weight_sha256 }}">{{ record.weight_name }}{% if record.weight_sha256 %} · {{ record.weight_sha256|slice:':8' }}{% endif %}</span>
+        <span>阈值 {{ threshold }}%</span>
+      </div>
+    </section>
+    <section>
+      <div class="score-heading"><span>识别类别</span><span>最高置信度</span></div>
+      <ol class="objects">
+        {% for item in peaks %}
+          <li>
+            <div><span>{{ item.label }}</span><strong>{{ item.score }}</strong></div>
+            <div class="track" aria-hidden="true"><i style="width:{{ item.score }}"></i></div>
+          </li>
+        {% empty %}<li class="sub">暂无识别类别</li>{% endfor %}
+      </ol>
+    </section>
+  </div>
+  <p class="note">摄像头只保留检测摘要，不保存画面或录像。记录保留 30 天。</p>
+{% elif record.pending or record.status == 'paused' %}
   <section class="queue" {% if record.pending %}data-job="{% url 'detection_status' record.pk %}"{% endif %}>
     <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#scan"/></svg>
     <h2 data-state aria-live="polite">{{ record.get_status_display }}{% if record.status == 'running' %} {{ record.progress }}%{% endif %}</h2>

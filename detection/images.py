@@ -7,7 +7,9 @@ from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from filelock import FileLock
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from PIL.Image import open as open_image
 
@@ -42,6 +44,15 @@ def decode_image(upload):
         raise ValidationError('图片已损坏或格式不符，请另存为 JPG 或 PNG 后重试。') from exc
 
 
+def inference_lock(timeout=-1):
+    # 上传检测和摄像头分属不同进程。摄像头会用 timeout=0 跳过忙碌时的帧。
+    return FileLock(settings.DETECTION_ROOT / '.jobs' / 'inference.lock', timeout=timeout)
+
+
+def load_model(path):
+    return _load_model(path, path.stat().st_mtime_ns)
+
+
 @lru_cache(maxsize=1)
 def _load_model(path, modified_ns):
     # 文件被替换后，修改时间改变，缓存自动失效。
@@ -52,15 +63,15 @@ def _load_model(path, modified_ns):
     with path.open('rb') as f:
         version = hashlib.file_digest(f, 'sha256').hexdigest()
     model = YOLO(str(path), task='detect')
-    if model.names != {0: 'smoke', 1: 'fire'}:
-        raise ValueError('权重类别与 D-Fire 不匹配')
     return model, version
 
 
 def predict(image, path, threshold):
     # 单机 CPU 一次做一张图，避免并发访问同一预测器。
     with _model_lock:
-        model, version = _load_model(path, path.stat().st_mtime_ns)
+        model, version = load_model(path)
+        if model.names != {0: 'smoke', 1: 'fire'}:
+            raise ValueError('权重类别与 D-Fire 不匹配')
         result = model.predict(
             source=image, imgsz=640, conf=threshold, device='cpu', verbose=False, save=False,
         )[0]

@@ -22,8 +22,8 @@
     <div class="identity"><strong>{{ record.filename }}</strong>
       <small>{{ record.started_at|timezone:'Asia/Shanghai'|date:'Y-m-d H:i:s' }} · {{ record.weight_name }}</small>
     </div>
-    <span class="verdict">{% if record.pending %}后台检测任务{% else %}{{ record.summary|default:record.get_status_display }}{% endif %}{% if record.result_expired %} · 文件已过期{% endif %}</span>
-    <span class="badge {{ record.status }}" data-state>{{ record.get_status_display }}{% if record.status == 'running' %} {{ record.progress }}%{% endif %}</span>
+    <span class="verdict">{% if record.pending %}{% if record.is_camera %}通用物体识别{% else %}后台检测任务{% endif %}{% else %}{{ record.summary|default:record.get_status_display }}{% endif %}{% if record.result_expired %} · 文件已过期{% endif %}</span>
+    <span class="badge {{ record.status }}" data-state>{{ record.status_label }}{% if record.status == 'running' and not record.is_camera %} {{ record.progress }}%{% endif %}</span>
     <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#arrow"/></svg>
   </a>
 {% empty %}

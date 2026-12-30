@@ -17,6 +17,9 @@
       <g id="scan">
         <path fill="currentColor" d="M0 0h6v2H2v4H0zM10 0h6v6h-2V2h-4zM0 10h2v4h4v2H0zM14 10h2v6h-6v-2h4zM3 7h10v2H3z"/>
       </g>
+      <g id="camera-icon">
+        <path fill="currentColor" fill-rule="evenodd" d="M1 3h9v1h1v2h2V5h2V4h1v8h-1v-1h-2v-1h-2v2h-1v1H1v-1H0V4h1zM2 5v6h7V5z"/>
+      </g>
       <g id="book">
         <path fill="currentColor" d="M2 0h12v16H2zM0 2h3v2H0zm0 5h3v2H0zm0 5h3v2H0z"/>
         <path fill="#ffdc8c" d="M4 1h8v13H4z"/>
@@ -50,7 +53,10 @@
       <a class="wood" href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#scan"/></svg>图片与视频
       </a>
-      <a class="wood" href="{% url 'detection_records' %}" {% if request.resolver_match.url_name != 'dashboard' %}aria-current="page"{% endif %}>
+      <a class="wood" href="{% url 'camera' %}" {% if request.resolver_match.url_name == 'camera' %}aria-current="page"{% endif %}>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#camera-icon"/></svg>摄像头
+      </a>
+      <a class="wood" href="{% url 'detection_records' %}" {% if request.resolver_match.url_name != 'dashboard' and request.resolver_match.url_name != 'camera' %}aria-current="page"{% endif %}>
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#book"/></svg>我的记录
       </a>
     </nav>

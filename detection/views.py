@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from . import images, jobs
+from . import camera, images, jobs
 from .models import DetectionRecord
 
 
@@ -48,6 +48,7 @@ def dashboard(request):
 @login_required
 @require_safe
 def records(request):
+    camera.expire(request.user)
     queryset = request.user.detections.defer('boxes')
     kind = request.GET.get('kind', '')
     if kind in DetectionRecord.Kind.values:
@@ -78,7 +79,14 @@ def _rows(boxes):
 @login_required
 @require_safe
 def detail(request, pk):
+    camera.expire(request.user)
     record = get_object_or_404(request.user.detections, pk=pk)
+    if record.is_camera:
+        peaks = sorted(record.boxes, key=lambda item: -item['confidence'])
+        return render(request, 'detection/detail.html', {
+            'record': record, 'threshold': round(record.threshold * 100),
+            'peaks': [{'label': item['label'], 'score': f"{item['confidence']:.1%}"} for item in peaks],
+        })
     video = record.kind == DetectionRecord.Kind.VIDEO
     hits = []
     if video:
@@ -102,9 +110,12 @@ def detail(request, pk):
 @login_required
 @require_safe
 def status(request, pk):
-    record = get_object_or_404(request.user.detections.only('status', 'progress'), pk=pk)
-    return JsonResponse({'status': record.status, 'label': record.get_status_display(),
-                         'progress': record.progress, 'pending': record.pending})
+    record = get_object_or_404(request.user.detections.only('kind', 'status', 'progress', 'updated_at'), pk=pk)
+    if record.is_camera and record.pending:
+        camera.expire(request.user)
+        record.refresh_from_db(fields=['status'])
+    return JsonResponse({'status': record.status, 'label': record.status_label,
+                         'progress': None if record.is_camera else record.progress, 'pending': record.pending})
 
 
 @never_cache

@@ -2,7 +2,7 @@
 
 保留草地灭火首页和现有 Django 账号体系。登录后进入工作台，主要入口是 **摄像头识别物体** 和 **上传图片或视频检测烟火**，另设「我的记录」「账号设置」。超级管理员从 Django 管理后台管理用户、记录和火灾模型。
 
-前四步已通过验收。下一步是摄像头通用物体检测，第 7 步才需要 DeepSeek API 密钥。
+前五步已完成。第 5 步使用虚拟摄像头验收。下一步是超级管理员后台，第 7 步才需要 DeepSeek API 密钥。
 
 ## 模型怎么用
 
@@ -69,11 +69,15 @@ ON yolosys.detection_detectionrecord TO 'yolosys_app'@'127.0.0.1';
 
 ### 第 5 步　摄像头通用物体检测
 
-- [ ] 用户点击「开启摄像头」后，浏览器通过 [getUserMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) 申请视频权限。本机用 `localhost`，远程使用 HTTPS。只取视频，界面说明画面会发往本项目服务器识别。
-- [ ] 浏览器本地预览，先每秒最多发送 2 张压缩帧，上一次未返回就跳过。服务端用通用模型返回相对坐标、类别和置信度，前端叠加画框。单机先限制一个推理任务占用 CPU，忙时提示等待，不积压摄像头帧。
-- [ ] 点击停止、离开页面或权限失效时关闭摄像头并停止传输。一次开启只产生一条记录，保存时长、出现过的类别和各类最高置信度，不保存原始帧或录像。异常断线按超时结束。
+- [x] 登录后选择「摄像头」进入 `/dashboard/camera/`。点击「开启摄像头」才通过 [getUserMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) 请求视频权限。页面说明画面会发送给本项目服务器，不请求麦克风。拒绝授权或找不到设备时显示原因，不生成记录。
+- [x] 浏览器本地预览，每秒最多发送 2 张 JPEG，长边不超过 640 像素。上一帧返回后才发送下一帧。服务端使用 `models/yolo26m.pt`、`imgsz=512`、`conf=0.30` 识别 80 类常见物体，返回[相对坐标](https://docs.ultralytics.com/modes/predict/#boxes)、中文类别和置信度。画面上的编号与右侧列表对应。
+- [x] 摄像头和上传检测共用跨进程锁，CPU 同时只执行一个推理任务。占用期间保留预览、提示等待并跳过当前帧，空闲后自动恢复。每个账号同时最多开启一次摄像头识别。
+- [x] 点击停止、切到后台、离开页面、退出登录或[设备断开、权限撤销](https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/ended_event)时释放摄像头。离开页面时通过 [sendBeacon](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/sendBeacon) 通知服务端。超过 30 秒未收到画面，后台清理或下次查询时按最后收到画面的时间结算。
+- [x] 一次开启只生成一条个人记录，保留 30 天。复用 `DetectionRecord` 的起止时间、模型版本和 `boxes` 字段，后者仅存类别和各类最高置信度。摄像头画面、逐帧坐标和录像不落盘。无需改表或追加 MySQL 权限。
 
-**验收**　能识别常见物体，拒绝授权时有说明。停止后设备指示灯熄灭，历史记录只新增一条。上传任务占用模型时，页面仍可操作。
+**本地运行**　在 `yolo13` 环境执行 `python manage.py runserver`，访问 [本机工作台](http://127.0.0.1:8000/dashboard/)。首次使用需等待模型加载。其他设备访问时使用 HTTPS，并配置相应的 Django 允许主机。
+
+**验收**　Edge 虚拟摄像头播放本机 Ultralytics 自带的公交车样图，真实模型检出 4 个人和 1 辆公交车，历史摘要保留 2 类。已验证拒绝授权、上传任务占用 CPU 时预览和自动恢复、设备断开、离开页面、退出登录、重复停止和超时清理。MySQL 读写使用网站账号验证，测试事务已回滚。未开启实体摄像头，硬件指示灯未实测。
 
 ### 第 6 步　超级管理员后台
 

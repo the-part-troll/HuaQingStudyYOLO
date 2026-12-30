@@ -110,6 +110,8 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 DETECTION_ROOT = BASE_DIR / 'private' / 'results'
 FIRE_WEIGHTS = BASE_DIR / 'output' / 'weights' / 'best.pt'
 FIRE_CONFIDENCE = 0.30
+CAMERA_WEIGHTS = BASE_DIR / 'models' / 'yolo26m.pt'
+CAMERA_CONFIDENCE = 0.30
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators

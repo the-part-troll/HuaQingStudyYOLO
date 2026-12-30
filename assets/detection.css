@@ -194,7 +194,41 @@ small { font-size: 13px; }
 .hits button:disabled { cursor: default; }
 .hits strong { display: block; text-align: right; color: #006a78; }
 .hits strong.class-1 { color: #ac321c; }
+.viewfinder {
+    display: grid; place-items: center; position: relative; overflow: hidden;
+    height: clamp(305px, 43vh, 430px); background: #172931; border: 3px solid #54312e;
+    box-shadow: 0 3px #fffce7;
+}
+#standby {
+    display: grid; align-content: center; justify-items: center; gap: 13px; width: 100%; height: 100%;
+    background: repeating-linear-gradient(#f6ffde07 0 2px, transparent 2px 5px), radial-gradient(#315249, #1b3436);
+    color: #fff1bd; font-size: 18px; letter-spacing: 2px; text-shadow: 0 2px #192734;
+}
+#standby svg { width: 185px; }
+#standby::after {
+    content: ""; position: absolute; inset: 17px; border: 4px solid #add1a4;
+    --corner: linear-gradient(#000 0 0);
+    mask: var(--corner) left top, var(--corner) right top, var(--corner) left bottom, var(--corner) right bottom;
+    mask-size: 24px 24px; mask-repeat: no-repeat;
+}
+#live, #overlay { position: absolute; width: 100%; height: 100%; object-fit: contain; }
+#overlay { pointer-events: none; image-rendering: auto; }
+#camera-state::before { content: ""; display: inline-block; width: 9px; height: 9px; background: #bc8759; margin-right: 8px; }
+.camera.on #camera-state::before { background: #259851; }
+#elapsed { font: 700 16px Consolas, monospace; }
+.camera h1 .icon, .camera-history strong { color: var(--green); }
+.camera .primary { width: 100%; }
+.camera.on .primary { background: #b1482f; box-shadow: inset 0 4px #ffab70, inset 4px 0 #e37144, inset -5px -5px #862938, 0 4px #43312a, 0 7px #d9a968; }
+.camera.on .primary .icon { background: currentColor; width: 15px; height: 15px; }
+#camera-message { margin: 10px 0; font-size: 14px; }
+#session-link { text-align: center; margin-bottom: 15px; }
+#live-results { margin-top: 14px; border-top: 2px solid #ebc280; padding-top: 14px; }
+#objects { max-height: clamp(145px, 23vh, 245px); }
+#objects li { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 9px; }
+#objects b { background: var(--color); color: #26312d; }
+.camera-history .version { padding-top: 0; }
 @media (min-width: 791px) {
+    main:has(.camera) { padding-block: 10px 42px; }
     main:has(.detail) { padding-block: 4px 32px; }
     .paper:has(.detail) { padding-block: 24px; }
 }
@@ -203,6 +237,10 @@ small { font-size: 13px; }
     .columns { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .drop { height: clamp(225px, 31vh, 325px); }
     .photo, #playback { height: clamp(225px, 36vh, 380px); }
+    .viewfinder { height: clamp(215px, 32vh, 340px); }
+    #standby svg { width: 145px; }
+    .camera .settings div { padding: 7px 0; }
+    #objects { max-height: 105px; }
     .postcard { width: 166px; margin-bottom: 3px; }
     .tabs { padding-left: 10px; gap: 17px; }
     .tabs a { padding: 7px 13px; font-size: 15px; gap: 6px; }
@@ -215,6 +253,8 @@ small { font-size: 13px; }
     .photo-actions { margin-top: 8px; }
 }
 @media (max-width: 510px) {
+    .tabs { padding-left: 3px; gap: 14px; }
+    .tabs a { gap: 4px; font-size: 14px; padding: 8px 6px; letter-spacing: 0; white-space: nowrap; }
     .paper { padding: 20px 16px; }
     .frame { padding: 8px; }
     .account { padding: 0 6px; height: 35px; gap: 5px; font-size: 13px; }
@@ -231,8 +271,8 @@ small { font-size: 13px; }
     .filters select, .filters button { font-size: 13px; padding: 5px; }
 }
 @media (max-width: 370px) {
-    .tabs { padding-left: 3px; }
-    .tabs a { font-size: 14px; padding: 7px 10px; }
+    .tabs a { font-size: 13px; padding: 8px 6px; }
+    .tabs .icon { display: none; }
     .account .icon { display: none; }
     .top { padding-inline: 15px; }
 }

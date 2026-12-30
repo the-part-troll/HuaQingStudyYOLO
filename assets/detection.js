@@ -119,7 +119,7 @@ for (const job of document.querySelectorAll('[data-job]')) {
             if (!response.ok) throw new Error();
             const data = await response.json();
             if (!data.pending) return location.reload();
-            label.textContent = data.label + (data.status === 'running' ? ' ' + data.progress + '%' : '');
+            label.textContent = data.label + (data.status === 'running' && data.progress != null ? ' ' + data.progress + '%' : '');
             if (bar) bar.value = data.progress;
         } catch {
             label.textContent = '重新连接中…';

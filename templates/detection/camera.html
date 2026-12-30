@@ -1,0 +1,59 @@
+{% extends 'detection/base.html' %}
+{% load static %}
+{% block title %}摄像头识别{% endblock %}
+{% block head %}<script type="module" src="{% static 'camera.js' %}"></script>{% endblock %}
+{% block content %}
+<div class="columns camera" id="camera" data-start="{% url 'camera_start' %}">
+  <section class="picker">
+    <div class="viewfinder">
+      <div id="standby">
+        <svg viewBox="0 0 64 44" shape-rendering="crispEdges" aria-hidden="true">
+          <path fill="#17302f" d="M15 39h34v2H15z"/>
+          <path fill="#241c30" d="M29 27h6v5h2v2h2v2h2v2h2v3h-6v-3h-2v-2h-1v5h-4v-5h-1v2h-2v3h-6v-3h2v-2h2v-2h2v-2h2z"/>
+          <path fill="#e7a65e" d="M31 28h2v11h-2zM29 32h2v2h-2v2h-2v2h-2v1h-2v-2h2v-2h2v-2h2zM33 32h2v1h2v2h2v2h2v2h-2v-1h-2v-2h-2v-2h-2z"/>
+          <path fill="#291f31" d="M21 7h6V4h10v3h7v2h3v2h2v14h-2v2h-3v2H20v-2h-3v-2h-2V11h2V9h4z"/>
+          <path fill="#d8823b" d="M20 10h24v2h2v12h-3v2H21v-2h-3V12h2z"/>
+          <path fill="#ffcd77" d="M20 10h24v2h2v9H18v-9h2z"/>
+          <path fill="#fff4be" d="M20 10h23v2H20zM18 12h2v5h-2zM29 6h6v2h-6z"/>
+          <path fill="#412638" d="M26 11h2V9h8v2h2v2h2v10h-2v2h-2v2h-8v-2h-2v-2h-2V13h2z"/>
+          <path fill="#79d8bb" d="M28 13h2v-2h4v2h2v2h2v6h-2v2h-2v2h-4v-2h-2v-2h-2v-6h2z"/>
+          <path fill="#23627b" d="M29 14h6v2h1v5h-2v1h-5v-2h-1v-4h1z"/>
+          <path fill="#1d3145" d="M30 16h4v4h-4z"/>
+          <path fill="#f8fff0" d="M28 14h4v3h-4zM34 20h2v1h-2z"/>
+          <path fill="#b04332" d="M41 13h3v3h-3z"/>
+          <path fill="#ff7761" d="M41 13h2v2h-2z"/>
+          <path fill="#ffe585" d="M7 14h2v3h3v2H9v3H7v-3H4v-2h3zM54 5h2v2h2v2h-2v2h-2V9h-2V7h2z"/>
+          <path fill="#9ae9b3" d="M11 30h2v2h-2zM53 26h3v3h-3z"/>
+        </svg>
+        <strong>摄像头未开启</strong>
+      </div>
+      <video id="live" autoplay muted playsinline aria-label="摄像头实时预览" hidden></video>
+      <canvas id="overlay" aria-hidden="true" hidden></canvas>
+    </div>
+    <div class="photo-actions">
+      <span id="camera-state" role="status">等待开启</span>
+      <time id="elapsed">00:00:00</time>
+    </div>
+  </section>
+  <section class="side">
+    <h1><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#camera-icon"/></svg>通用物体识别</h1>
+    <dl class="settings" id="camera-info">
+      <div><dt>检测模型</dt><dd><code>{{ model_name }}</code></dd></div>
+      <div><dt>常见物体</dt><dd>{{ classes }} 类</dd></div>
+      <div><dt>置信度阈值</dt><dd>{{ threshold }}%</dd></div>
+    </dl>
+    <div id="live-results" hidden>
+      <div class="score-heading"><span id="object-count">当前画面</span><span>置信度</span></div>
+      <ol id="objects" class="objects" aria-label="当前画面中的物体"></ol>
+    </div>
+    <p id="camera-message" class="error" role="alert"></p>
+    <a id="session-link" class="link" hidden>查看本次记录 →</a>
+    <button type="button" class="primary" id="camera-toggle" disabled>
+      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#scan"/></svg>
+      <span>开启摄像头</span>
+    </button>
+    <noscript>请启用 JavaScript 后使用摄像头。</noscript>
+  </section>
+</div>
+<p class="note">开启后，每秒最多向本项目服务器发送 2 张压缩画面。只保存检测摘要，不录音、不保存画面。<br>离开页面或切到后台会自动关闭摄像头。</p>
+{% endblock %}

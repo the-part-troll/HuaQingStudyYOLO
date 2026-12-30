@@ -33,7 +33,7 @@ class DetectionRecord(models.Model):
     weight_sha256 = models.CharField(max_length=64, blank=True)
     threshold = models.FloatField()
     summary = models.CharField(max_length=160, blank=True)
-    # 图片逐框保存。视频按命中时间分组，每组包含 time 和该帧的 boxes。
+    # 图片逐框保存，视频按命中时间分组。摄像头只存每类的名称和最高置信度。
     boxes = models.JSONField(default=list)
     result_name = models.CharField(max_length=100, blank=True)
 
@@ -49,5 +49,13 @@ class DetectionRecord(models.Model):
         return self.status in (self.Status.QUEUED, self.Status.RUNNING)
 
     @property
+    def is_camera(self):
+        return self.kind == self.Kind.CAMERA
+
+    @property
+    def status_label(self):
+        return '识别中' if self.is_camera and self.pending else self.get_status_display()
+
+    @property
     def result_expired(self):
-        return bool(self.finished_at and self.finished_at <= timezone.now() - timedelta(days=7))
+        return bool(not self.is_camera and self.finished_at and self.finished_at <= timezone.now() - timedelta(days=7))

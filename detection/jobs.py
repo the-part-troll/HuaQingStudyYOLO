@@ -13,7 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
-from . import images, videos
+from . import camera, images, videos
 from .models import DetectionRecord as Record
 
 logger = logging.getLogger(__name__)
@@ -46,7 +46,8 @@ def check_space(size):
 def _check_limit(user):
     # 同一账号同时提交时，先锁用户行，再检查待处理数量。
     User.objects.select_for_update().only('pk').get(pk=user.pk, is_active=True)
-    if user.detections.filter(status__in=[Status.QUEUED, Status.RUNNING]).count() >= MAX_PENDING:
+    uploads = user.detections.exclude(kind=Record.Kind.CAMERA)
+    if uploads.filter(status__in=[Status.QUEUED, Status.RUNNING]).count() >= MAX_PENDING:
         raise ValidationError(f'最多可同时提交 {MAX_PENDING} 个任务，请等待已有任务完成。')
 
 
@@ -77,7 +78,7 @@ def submit(user, upload):
 
 def mark_interrupted():
     now = timezone.now()
-    Record.objects.filter(status=Status.RUNNING, updated_at__lt=now - TIMEOUT).update(
+    Record.objects.exclude(kind=Record.Kind.CAMERA).filter(status=Status.RUNNING, updated_at__lt=now - TIMEOUT).update(
         status=Status.INTERRUPTED, summary='处理进程中断，可在一小时内重试。', updated_at=now,
     )
 
@@ -85,7 +86,7 @@ def mark_interrupted():
 @transaction.atomic
 def retry(user, pk):
     _check_limit(user)
-    record = user.detections.select_for_update().get(pk=pk)
+    record = user.detections.exclude(kind=Record.Kind.CAMERA).select_for_update().get(pk=pk)
     if record.status != Status.INTERRUPTED:
         return
     if record.updated_at <= timezone.now() - RETRY_WINDOW or not source_path(record).is_file():
@@ -100,7 +101,8 @@ def retry(user, pk):
 
 @transaction.atomic
 def _claim():
-    record = Record.objects.select_for_update().filter(status=Status.QUEUED).order_by('started_at', 'pk').first()
+    queued = Record.objects.exclude(kind=Record.Kind.CAMERA).filter(status=Status.QUEUED)
+    record = queued.select_for_update().order_by('started_at', 'pk').first()
     if record:
         record.status = Status.RUNNING
         record.progress = 1
@@ -118,7 +120,12 @@ def run_next():
     record = _claim()
     if not record:
         return False
+    with images.inference_lock():
+        _process(record)
+    return True
 
+
+def _process(record):
     source = source_path(record)
     video = record.kind == Record.Kind.VIDEO
     name = f'{record.pk.hex}-{record.attempt}' + ('.mp4' if video else '.jpg')
@@ -176,12 +183,12 @@ def run_next():
             output.unlink(missing_ok=True)
         if finished:
             source.unlink(missing_ok=True)
-    return True
 
 
 def cleanup():
     """由检测进程定期调用。只处理私有目录中的任务原件和生成的结果。"""
     now = timezone.now()
+    camera.expire()
     mark_interrupted()
     stale = Record.objects.filter(status=Status.INTERRUPTED, updated_at__lte=now - RETRY_WINDOW)
     stale.update(status=Status.FAILED, summary='任务中断后已超时，请重新上传。', finished_at=now, updated_at=now)
