@@ -1,7 +1,7 @@
 {% if user.is_authenticated and not reset_stage %}
   <nav class="frame account-menu" aria-label="我的账号">
     <strong title="{{ user.username }}">{{ user.username }}</strong>
-    <a href="{% url '流式输出测试网页' %}">进入系统</a>
+    <a href="{% url 'dashboard' %}">进入系统</a>
     <form action="{% url 'logout' %}" method="post">
       {% csrf_token %}
       <button type="submit">退出登录</button>

@@ -42,7 +42,7 @@ class RegistrationTests(TestCase):
     def test_register_once_and_login(self):
         code = self.send()
         self.assertFalse(User.objects.exists())
-        self.assertRedirects(self.signup(code, email=self.address.upper()), '/streamTest',
+        self.assertRedirects(self.signup(code, email=self.address.upper()), '/dashboard/',
                              fetch_redirect_response=False)
         user = User.objects.get()
         self.assertEqual(user.email, self.address)

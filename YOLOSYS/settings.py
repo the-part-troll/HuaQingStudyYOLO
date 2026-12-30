@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'accounts',
+    'detection',
 ]
 
 MIDDLEWARE = [
@@ -101,9 +102,14 @@ DATABASES = {
 
 AUTH_USER_MODEL = 'accounts.User'
 LOGIN_URL = 'home'
-LOGIN_REDIRECT_URL = '/streamTest'
+LOGIN_REDIRECT_URL = '/dashboard/'
 LOGOUT_REDIRECT_URL = 'home'
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+# 检测结果不挂到 STATIC_URL 或 MEDIA_URL。读取文件前必须核对记录归属。
+DETECTION_ROOT = BASE_DIR / 'private' / 'results'
+FIRE_WEIGHTS = BASE_DIR / 'output' / 'weights' / 'best.pt'
+FIRE_CONFIDENCE = 0.30
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators

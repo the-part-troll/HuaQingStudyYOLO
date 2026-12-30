@@ -1,0 +1,60 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}图片检测{% endblock %} · YOLOSYS</title>
+  <link rel="icon" href="{% static 'flame.png' %}">
+  <link rel="stylesheet" href="{% static 'detection.css' %}">
+  {% block head %}{% endblock %}
+  <script type="module" src="{% static 'detection.js' %}"></script>
+</head>
+<body>
+  <canvas id="grass" aria-hidden="true"></canvas>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <g id="scan">
+        <path fill="currentColor" d="M0 0h6v2H2v4H0zM10 0h6v6h-2V2h-4zM0 10h2v4h4v2H0zM14 10h2v6h-6v-2h4zM3 7h10v2H3z"/>
+      </g>
+      <g id="book">
+        <path fill="currentColor" d="M2 0h12v16H2zM0 2h3v2H0zm0 5h3v2H0zm0 5h3v2H0z"/>
+        <path fill="#ffdc8c" d="M4 1h8v13H4z"/>
+        <path fill="#975636" d="M5 4h6v1H5zm0 3h6v1H5zm0 3h4v1H5z"/>
+      </g>
+      <g id="profile">
+        <path fill="#412434" d="M5 0h6v1h2v2h1v5h-1v2h-2v1h2v1h2v4H1v-4h2v-1h2v-1H3V8H2V3h1V1h2z"/>
+        <path fill="#ffdc90" d="M4 4h8v5h-2v1H6V9H4zM6 11h4v2H6z"/>
+        <path fill="#cd672d" d="M3 3h2V1h6v1h2v4h-2V4H7v1H3z"/>
+        <path fill="#492434" d="M5 6h1v2H5zm5 0h1v2h-1z"/>
+        <path fill="#83ce73" d="M2 13h2v-1h2v2h4v-2h2v1h2v2H2z"/>
+      </g>
+      <g id="cloud">
+        <path fill="#4a4c57" d="M1 14v-3h2V9H2V5h2V3h4V1h4v2h2v3h-1v2h2v5h-3v2H5v-1z"/>
+        <path fill="#b7c3c4" d="M2 13v-2h3V8H3V5h2V4h4V2h3v2h1v2h-2v3h3v3h-3v2H6v-1z"/>
+        <path fill="#f5f4df" d="M4 7V5h5V3h3v2H8v2z"/>
+      </g>
+      <path id="arrow" fill="currentColor" d="M3 7h7V5H8V3h2v1h2v2h2v1h1v2h-1v1h-2v2h-2v1H8v-2h2V9H3z"/>
+    </defs>
+  </svg>
+  <header class="top">
+    <a href="{% url 'home' %}" title="返回草地" aria-label="YOLOSYS · 返回草地"><canvas id="brand"></canvas></a>
+    <div class="account wood">
+      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#profile"/></svg>
+      <span title="{{ user.username }}">{{ user.username }}</span>
+      <form action="{% url 'logout' %}" method="post">{% csrf_token %}<button>退出登录</button></form>
+    </div>
+  </header>
+  <main>
+    <nav class="tabs" aria-label="工作台">
+      <a class="wood" href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#scan"/></svg>图片检测
+      </a>
+      <a class="wood" href="{% url 'detection_records' %}" {% if request.resolver_match.url_name != 'dashboard' %}aria-current="page"{% endif %}>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#book"/></svg>我的记录
+      </a>
+    </nav>
+    <div class="frame"><div class="paper">{% block content %}{% endblock %}</div></div>
+  </main>
+</body>
+</html>

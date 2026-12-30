@@ -4,7 +4,7 @@
 
 下面是实施顺序。每一步通过验收后再勾选。**第 3 步完成后，就能从注册走到查看第一条检测记录。**
 
-前两步已完成，下一步是工作台、图片检测和个人记录。第 4 步检查本机视频编解码工具，第 7 步才需要 DeepSeek API 密钥。
+前三步已完成，下一步是短视频检测。第 4 步检查本机视频编解码工具，第 7 步才需要 DeepSeek API 密钥。
 
 ## 模型怎么用
 
@@ -19,8 +19,8 @@
 
 ### 第 1 步　邮箱验证码注册
 
-- [x] 复用 `accounts.User.email`，新注册邮箱去掉首尾空格、统一小写，并增加数据库唯一约束和验证时间 `email_verified_at`。旧账号保留用户名和密码，空邮箱清为 `NULL`，不提供补绑入口。
-- [x] 在草地首页的注册面板增加邮箱和「发送验证码」。填写用户名、邮箱、验证码和两次密码后，在同一事务内核销验证码、创建账号。注册后自动登录，暂时仍跳转到 `/streamTest`。
+- [x] 复用 `accounts.User.email`，新注册邮箱去掉首尾空格、统一小写，并增加数据库唯一约束和验证时间 `email_verified_at`。不提供旧账号补绑入口。
+- [x] 在草地首页的注册面板增加邮箱和「发送验证码」。填写用户名、邮箱、验证码和两次密码后，在同一事务内核销验证码、创建账号。注册后自动登录并进入工作台。
 - [x] 生成 6 位随机数字，绑定注册用途、邮箱和浏览器会话。服务端只缓存带密钥的摘要，5 分钟有效，60 秒后可重发，重发成功后旧码失效。连续错 5 次作废，同一 IP 每个 10 分钟时间段最多请求 10 封。
 - [x] 使用 [Django MAILERS](https://docs.djangoproject.com/en/6.1/topics/email/) 和 [QQ 邮箱加密 SMTP](https://indonesia.tencentcloud.com/zh/document/product/1266/71700)。`yolo13` 环境用 `python-dotenv` 读取项目根目录 `.env` 中的 `QQMAIL` 和 `QQMAIL_SMTP`，分别填写完整地址和授权码。修改后重启 Django。缺少配置时保留登录功能，发送接口提示失败。
 
@@ -40,13 +40,15 @@
 
 ### 第 3 步　工作台、图片检测和个人记录
 
-- [ ] 新建 `detection` 应用。把 `LOGIN_REDIRECT_URL` 和首页「进入系统」一起改到 `/dashboard/`，保留 `/streamTest` 作为登录后可用的测试页。还没完成的功能暂不开放。
-- [ ] 从 [七张照片的测试脚本](临时测试/PhotoTest.py) 提取推理逻辑，按需加载并复用模型。先接单张 JPG、PNG，初始限制 10 MB、1600 万像素。核对文件内容和实际解码尺寸，忽略用户提供的文件路径。
-- [ ] 沿用 `imgsz=640`、`conf=0.30` 作为初值。根据 [YOLO 检测结果](https://docs.ultralytics.com/modes/predict/#boxes)绘制标框图，下方逐框列出类别和置信度，例如「火焰 86%」。没有框时显示「本次未检测到烟雾或火焰」，与处理失败分开。
-- [ ] 建立 `DetectionRecord`，记录当前登录用户、任务类型、起止时间、状态、实际权重版本、阈值、结果摘要和私有文件位置。图片另存各框坐标、类别和置信度。「我的记录」支持分页、按类型筛选和查看详情。
-- [ ] 归属由服务器确定。列表、详情、任务状态和文件下载都要[逐次检查权限](https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html)。文件用随机名保存在[公开目录之外](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)，禁止通过静态地址绕开登录。
+- [x] 新建 `detection` 应用。登录、注册和首页「进入系统」都指向 `/dashboard/`，保留 `/streamTest` 作为登录后可用的测试页。
+- [x] 工作台支持点击选择或拖放单张 JPG、PNG。服务器检查实际格式、图片完整性、10 MB 大小和 1600 万像素上限。原始文件名仅供显示。
+- [x] 与[七张照片的测试脚本](临时测试/PhotoTest.py)使用相同的 `best.pt`、`imgsz=640`、`conf=0.30`。首次检测加载模型，后续复用，单机 CPU 串行推理。根据 [YOLO 检测结果](https://docs.ultralytics.com/modes/predict/#boxes)在标框图和明细中对应显示编号、类别和置信度。无目标和处理失败分开显示。
+- [x] `DetectionRecord` 保存用户、任务类型、起止时间、状态、权重文件名及 SHA-256、阈值、结果摘要、私有文件位置和逐框数据。框坐标以像素为单位，从左上角到右下角。「我的记录」位于 `/dashboard/records/`，按时间倒序，每页 8 条，支持类型和状态筛选。
+- [x] 记录归属取自登录会话。列表、详情、文件预览和下载均[逐次检查权限](https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html)。只保存重新编码的标框 JPEG，随机命名，存放在[静态目录之外](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)的 `private/results/`，已排除 Git 跟踪。自动清理安排在第 4 步。
 
-**验收**　用现有 7 张照片对照脚本结果，再测无目标图和损坏文件。用户甲能回看自己的记录，用户乙即使拿到详情或图片地址也无法访问。
+**验收**　7 张样图均与脚本输出一致。`1.jpg` 实为 WebP，测试时在内存中无损转成 PNG，原文件未动。浏览器上传这张图前需先另存为 PNG。已验证无目标图、损坏图片、账号隔离及退出后的访问限制。
+
+**本地运行**　在 `yolo13` 环境中运行 `python manage.py runserver`。本机已完成迁移及授权。网站账号对 `detection_detectionrecord` 仅能查询、新增和更新结果字段，不能修改记录归属。检测过程不调用邮箱或 DeepSeek。
 
 ### 第 4 步　短视频检测
 

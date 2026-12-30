@@ -1,0 +1,43 @@
+{% extends 'detection/base.html' %}
+{% load tz %}
+{% block title %}我的记录{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>我的记录 <small>{{ page.paginator.count }} 条</small></h1>
+  <form class="filters" method="get">
+    <select name="kind" aria-label="检测类型">
+      <option value="">全部类型</option>
+      {% for value, label in kinds %}<option value="{{ value }}" {% if value == kind %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="status" aria-label="处理状态">
+      <option value="">全部状态</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit">筛选</button>
+  </form>
+</div>
+{% for record in page %}
+  <a class="record" href="{% url 'detection_detail' record.pk %}">
+    <span class="type">{{ record.get_kind_display }}</span>
+    <div class="identity"><strong>{{ record.filename }}</strong>
+      <small>{{ record.started_at|timezone:'Asia/Shanghai'|date:'Y-m-d H:i:s' }} · {{ record.weight_name }}</small>
+    </div>
+    <span class="verdict">{{ record.summary|default:record.get_status_display }}</span>
+    <span class="badge {{ record.status }}">{{ record.get_status_display }}</span>
+    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#arrow"/></svg>
+  </a>
+{% empty %}
+  <div class="empty">
+    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#book"/></svg>
+    {% if kind or status %}没有符合条件的记录<a class="link" href="{% url 'detection_records' %}">清除筛选</a>
+    {% else %}还没有检测记录<a class="link" href="{% url 'dashboard' %}">去检测第一张图片</a>{% endif %}
+  </div>
+{% endfor %}
+{% if page.has_other_pages %}
+  <nav class="pagination" aria-label="翻页">
+    {% if page.has_previous %}<a class="link" href="{% querystring page=page.previous_page_number %}">上一页</a>{% endif %}
+    <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="link" href="{% querystring page=page.next_page_number %}">下一页</a>{% endif %}
+  </nav>
+{% endif %}
+{% endblock %}

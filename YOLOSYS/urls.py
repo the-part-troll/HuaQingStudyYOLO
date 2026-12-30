@@ -22,10 +22,15 @@ from django.views.generic import RedirectView
 
 from accounts.password_reset import ResetConfirmView, ResetRequestView
 from accounts.views import home, send_registration_code
+from detection import views as detection
 from . import views
 
 urlpatterns = [
     path('', home, name='home'),
+    path('dashboard/', detection.dashboard, name='dashboard'),
+    path('dashboard/records/', detection.records, name='detection_records'),
+    path('dashboard/records/<uuid:pk>/', detection.detail, name='detection_detail'),
+    path('dashboard/records/<uuid:pk>/image/', detection.result_image, name='detection_image'),
     path('register/code/', send_registration_code, name='send_registration_code'),
     path('password-reset/', ResetRequestView.as_view(), name='password_reset'),
     path('password-reset/sent/', PasswordResetDoneView.as_view(

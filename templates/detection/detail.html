@@ -1,0 +1,53 @@
+{% extends 'detection/base.html' %}
+{% load static tz %}
+{% block title %}检测结果{% endblock %}
+{% block head %}{% if record.status == 'running' %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>检测结果</h1>
+  <a class="link" href="{% url 'dashboard' %}">检测下一张 →</a>
+</div>
+<div class="columns detail">
+  <div>
+    {% if available %}
+      <a class="photo" href="{% url 'detection_image' record.pk %}" target="_blank" rel="noopener" title="点击查看大图">
+        <img src="{% url 'detection_image' record.pk %}" alt="{{ record.summary }}，点击查看大图">
+      </a>
+      <div class="photo-actions">
+        <a class="link" href="{% url 'detection_image' record.pk %}" target="_blank" rel="noopener">查看大图</a>
+        <a class="link" href="{% url 'detection_image' record.pk %}?download=1" download>下载标框图</a>
+      </div>
+    {% else %}
+      <div class="photo" role="status">
+        {% if record.status == 'running' %}图片处理中，请稍候…
+        {% elif record.status == 'failed' %}未生成检测结果
+        {% else %}标框图已不可用{% endif %}
+      </div>
+    {% endif %}
+  </div>
+  <section class="side">
+    <h2 class="filename" title="{{ record.filename }}">{{ record.filename }}</h2>
+    <div class="sub">{{ record.started_at|timezone:'Asia/Shanghai'|date:'Y-m-d H:i:s' }} · {{ record.get_kind_display }}</div>
+    <p class="summary {% if record.status == 'failed' %}error{% endif %}">{{ record.summary|default:record.get_status_display }}</p>
+    {% if rows %}
+    <div class="score-heading"><span>检测框与类别</span><span>置信度</span></div>
+    <ol class="objects" aria-label="逐框检测结果">
+      {% for row in rows %}
+      <li class="class-{{ row.id }}">
+        <div><span><b>{{ forloop.counter }}</b>{{ row.label }}</span><strong>{{ row.score }}</strong></div>
+        <div class="track" aria-hidden="true"><i style="width:{{ row.score }}"></i></div>
+        <small>坐标 ({{ row.xyxy.0 }}, {{ row.xyxy.1 }}) — ({{ row.xyxy.2 }}, {{ row.xyxy.3 }})</small>
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    <div class="version">
+      <span title="{{ record.weight_sha256 }}">{{ record.weight_name }}{% if record.weight_sha256 %} · {{ record.weight_sha256|slice:':8' }}{% endif %}</span>
+      <span>阈值 {{ threshold }}%</span>
+    </div>
+  </section>
+</div>
+{% if record.status == 'done' %}
+  <p class="note">置信度对应单个检测框。未检测到目标也不能排除现场风险。</p>
+{% endif %}
+{% endblock %}

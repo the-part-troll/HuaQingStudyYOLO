@@ -109,6 +109,10 @@ export function drawHud() {
             w:'#ffe4a5', h:'#f29b1f', o:'#bf671e', y:'#ffde44'});
         surface(petals.width, petals.height, sprig).drawImage(petals, 0, 0);
     }
+    drawBrand();
+}
+
+export function drawBrand() {
     const title = surface(111, 25, document.querySelector('#brand'));
     const glyphs = {
         Y: ['10001','10001','01010','00100','00100','00100','00100'],

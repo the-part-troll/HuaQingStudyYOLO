@@ -54,7 +54,7 @@ class EmailLoginAndResetTests(TestCase):
     def test_explicit_login_methods_and_remember(self):
         other = User.objects.create_user(self.address, password=self.old)
         response = self.client.post('/', {**self.email_login, 'remember': 'on'})
-        self.assertRedirects(response, '/streamTest', fetch_redirect_response=False)
+        self.assertRedirects(response, '/dashboard/', fetch_redirect_response=False)
         self.assertFalse(self.client.session.get_expire_at_browser_close())
         self.assertEqual(self.client.session['_auth_user_id'], str(self.user.pk))
         self.client.logout()
