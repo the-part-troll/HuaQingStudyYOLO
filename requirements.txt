@@ -1,0 +1,12 @@
+# Dockerfile 在安装应用依赖前从 PyTorch 的 CPU 源安装 torch 和 torchvision。
+Django==6.1.4
+mysqlclient==2.3.2
+gunicorn==27.0.1
+whitenoise==6.12.0
+python-dotenv==1.2.5
+requests==2.34.2
+ultralytics-opencv-headless==8.4.264
+av==19.1.0
+Pillow==13.0.0
+filelock==4.7.0
+psutil==7.2.2

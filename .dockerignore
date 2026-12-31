@@ -1,0 +1,19 @@
+# 只把运行网站需要的文件送入构建环境。
+**
+!requirements.txt
+!manage.py
+!YOLOSYS/*.py
+!accounts/**/*.py
+!detection/**/*.py
+!templates/**/*.html
+!assets/**
+!models/yolo26m.pt
+!output/weights/best.pt
+!output/weights/last.pt
+!docker/bootstrap.py
+**/local_settings.py
+**/test_*.py
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.ini

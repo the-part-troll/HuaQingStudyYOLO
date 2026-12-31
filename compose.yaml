@@ -1,0 +1,89 @@
+name: huoyanjinhu
+
+x-app: &app
+  image: ${COMPOSE_PROJECT_NAME}-app:local
+  pull_policy: never
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+    setup:
+      condition: service_completed_successfully
+  volumes:
+    - app-config:/run/yolosys:ro
+    - results:/app/private/results
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: yolosys
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD_FILE: /var/run/mysqld/root-password
+    # 首次启动生成随机密码。只有初始化任务能通过共享的本地套接字连接 root。
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        if [ ! -s "$$MYSQL_ROOT_PASSWORD_FILE" ]; then
+          (umask 077; cat /proc/sys/kernel/random/uuid > "$$MYSQL_ROOT_PASSWORD_FILE")
+          chown mysql:mysql "$$MYSQL_ROOT_PASSWORD_FILE"
+        fi
+        exec /usr/local/bin/docker-entrypoint.sh mysqld --socket=/var/run/mysqld/mysqld.sock
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - mysql-init:/var/run/mysqld
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--silent"]
+      start_period: 30s
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+  setup:
+    image: ${COMPOSE_PROJECT_NAME}-app:local
+    pull_policy: never
+    user: "0:0"
+    command: ["python", "bootstrap.py"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-}
+    volumes:
+      - mysql-init:/run/mysql-init:ro
+      - app-config:/run/yolosys
+      - results:/app/private/results
+
+  web:
+    <<: *app
+    build: .
+    ports:
+      - "127.0.0.1:${YOLOSYS_PORT:-8080}:8000"
+    environment:
+      YOLOSYS_SITE_URL: ${YOLOSYS_SITE_URL:-http://localhost:${YOLOSYS_PORT:-8080}}
+      QQMAIL: ${QQMAIL:-}
+      QQMAIL_SMTP: ${QQMAIL_SMTP:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/', timeout=4).close()"]
+      interval: 10s
+      timeout: 6s
+      start_period: 20s
+      retries: 6
+
+  worker:
+    <<: *app
+    command: ["python", "manage.py", "detection_worker"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f private/results/.jobs/worker.lock && test ! -f private/results/.jobs/database.error"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+
+volumes:
+  mysql-data:
+  mysql-init:
+  app-config:
+  results:

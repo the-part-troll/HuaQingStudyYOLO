@@ -150,6 +150,7 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'assets']
+STATIC_ROOT = BASE_DIR / 'static'
 
 
 # 只读取项目使用的配置，密钥不写入页面或日志。
@@ -169,6 +170,22 @@ if (
 ):
     raise ImproperlyConfigured('YOLOSYS_SITE_URL 应为站点根地址，非本机地址必须使用 HTTPS。')
 SITE_URL = f'{_site.scheme}://{_site.netloc}'
+
+# Compose 使用独立的数据库和持久化密钥，本地开发仍读取 app.ini。
+if os.environ.get('YOLOSYS_DOCKER') == '1':
+    DEBUG = False
+    _config = Path('/run/yolosys')
+    SECRET_KEY = (_config / 'django-key').read_text().strip()
+    DATABASES['default'] = {
+        'ENGINE': 'django.db.backends.mysql', 'HOST': 'db', 'NAME': 'yolosys',
+        'USER': 'yolosys_app', 'PASSWORD': (_config / 'db-password').read_text().strip(),
+    }
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]', _site.hostname]
+    CSRF_TRUSTED_ORIGINS = [SITE_URL]
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = _site.scheme == 'https'
+    SESSION_COOKIE_NAME = 'huoyanjinhu_session'
+    CSRF_COOKIE_NAME = 'huoyanjinhu_csrf'
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
 
 def _mask_reset_link(record):

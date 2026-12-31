@@ -19,7 +19,23 @@
 - **超级管理员**　可按用户、日期、类型和状态筛选全部记录，封禁或解封普通账号。封禁会使旧会话失效，并取消未完成的检测。
 - **检测设置**　管理员可切换 `best.pt` 和 `last.pt`，将烟火检测置信度阈值设为 23%～35%（默认 30%）。调整只影响新上传的任务。账号管理和检测设置的变更均记入操作日志。
 
-## 本地运行
+## Docker 一键启动
+
+安装支持 Linux 容器的 Docker Desktop，或安装 Docker Engine 和 Compose。Windows 用户可双击 `start.bat`，也可在项目根目录执行下面的命令。
+
+```sh
+docker compose up -d --build --wait
+```
+
+打开 [火眼金壶](http://localhost:8080/) 或 [管理后台](http://localhost:8080/admin/)。首次构建会下载 CPU 版 PyTorch 等依赖，并自动初始化 MySQL、执行迁移和启动检测进程。
+
+- **首次登录**　Docker 版使用独立的空数据库。Windows 启动脚本会提示创建管理员，也可以运行 `docker compose exec web python manage.py createsuperuser` 手动创建。管理员能直接从首页登录，无需邮件验证码。
+- **可选配置**　参考 [.env.example](.env.example) 在根目录填写 `.env`。注册和找回密码需要 `QQMAIL`、`QQMAIL_SMTP`，智能问候另需 `DEEPSEEK_API_KEY`。端口可用 `YOLOSYS_PORT` 调整。修改后重新运行启动命令。
+- **停止与重启**　`docker compose down` 停止服务，`docker compose up -d` 再次启动。账号、密钥和检测文件保存在 Docker 数据卷中，`down -v` 会删除这些数据。
+
+默认只允许本机访问。远程使用摄像头时需配置 HTTPS，并将 `YOLOSYS_SITE_URL` 设为实际站点根地址。
+
+## 本地开发
 
 开发环境为 Python 3.13、Django 6.1 和 MySQL 8.4。仓库已包含摄像头模型 `models/yolo26m.pt` 和 `output/weights/` 下的两份烟火检测权重，无需另行下载。
 

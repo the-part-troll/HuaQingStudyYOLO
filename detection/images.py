@@ -107,7 +107,7 @@ def draw_boxes(image, boxes):
     size = max(14, min(48, round(max(image.size) / 48)))
     width = max(2, size // 7)
     try:
-        font = ImageFont.truetype('msyhbd.ttc', size)
+        font = ImageFont.truetype(os.environ.get('YOLOSYS_FONT', 'msyhbd.ttc'), size)
         names = CLASSES
     except OSError:
         font = ImageFont.load_default(size=size)
